@@ -1,18 +1,105 @@
+/*
+  THESIS: A food-delivery interface everyone can already use, drawn with ruled ink lines instead of
+  soft cards. Refuses the category's orange/red brand wash and photo-card grid.
+  OWN-WORLD: White panels on a cool grey ground, 1.5px ink borders, small radii, cobalt blue for
+  every action, sun yellow only for attention (the headline accent, the waiting-for-yes strip,
+  later delivery time and totals), square veg/non-veg marks.
+  Panels carry a ruled header strip. Primary controls sit on a hard ink offset that collapses on press.
+  STORY: Say what you want; see exactly what Genie checked; nothing is ordered without your yes.
+  FIRST VIEWPORT: Cobalt band, headline left, a ruled example-order panel right that plays the
+  ask / check / preview / confirm sequence. Primary action under the headline.
+  FORM: Category standard, played straight. The direction roll (seed ddd08b97) was presented and the
+  user took the standing exit, then asked for "familiar but different from all": food-app conventions in
+  its own colour and line language. Order: hero, restaurants, rules, MCP.
+*/
 @import "tailwindcss";
 
 @theme inline {
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-display), var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-code), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-ink: #12141d;
+  --color-ink-2: #3d4254;
+  --color-ink-3: #5f6579;
+  --color-paper: #ffffff;
+  --color-ground: #eef0f6;
+  --color-rule: #c9cddb;
+  --color-brand: #1f35e0;
+  --color-brand-deep: #1526a8;
+  --color-brand-tint: #e6e9ff;
+  --color-sun: #ffcb3d;
+  --color-sun-tint: #fff4cc;
+  --color-veg: #0b7a36;
+  --color-nonveg: #9c2318;
+  --color-egg: #a86a00;
+  --color-danger: #b3261e;
+  --color-danger-tint: #fde8e6;
+  --color-ok: #0b6b33;
+  --color-ok-tint: #e2f5e8;
+
+  --radius-box: 10px;
+  --radius-ctl: 7px;
+  --shadow-key: 3px 3px 0 0 var(--color-ink);
+  --shadow-key-sm: 2px 2px 0 0 var(--color-ink);
+
+  --animate-rise: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Light theme only for now; a dark theme comes with the chat UI. */
-body {
-  background: #fafafa;
-  color: #18181b;
-  font-family: var(--font-sans);
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
 }
 
-h1,
-h2 {
-  font-family: var(--font-display);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum" 1;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2.5px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-sun);
+    color: var(--color-ink);
+  }
+}
+
+/* Fine dot grid used behind the page ground: the "ruled paper" of the system. */
+.ground-grid {
+  background-image: radial-gradient(circle at 1px 1px, #d3d7e4 1px, transparent 0);
+  background-size: 22px 22px;
 }

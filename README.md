@@ -75,7 +75,7 @@ curl -s https://twiggy-genie-flame-three.vercel.app/api/profile -H "Authorizatio
 
 ## Stack
 
-- Next.js 16 (App Router, TypeScript), Tailwind
+- Next.js 16 (App Router, TypeScript), Tailwind 4 with a small in-repo design system (`src/app/ui/kit.tsx`, tokens in `src/app/globals.css`)
 - Neon Postgres, Drizzle ORM, Zod
 - Official MCP TypeScript SDK (Streamable HTTP)
 - Vercel AI SDK with Gemini for the Genie agent
@@ -158,7 +158,7 @@ Claude Code (Anthropic) is used as a coding assistant throughout. Entries are ad
 
 | Day | What AI did | What was reviewed or decided by hand |
 |---|---|---|
-| 1 | Analysed the dataset, drafted the phase-wise plan, scaffolded the Next.js app, wrote the Drizzle schema and seed script, linked Neon, set up Vercel, wrote this README. Phase 1: auth, sessions, profile page, MCP tokens, eval-token endpoint, unit tests; tested the flows in a headless browser | Stack choice (Next.js monolith, Neon, Gemini), bonus scope, submission checklist, Neon project and Vercel account, git identity |
+| 1 | Analysed the dataset, drafted the phase-wise plan, scaffolded the Next.js app, wrote the Drizzle schema and seed script, linked Neon, set up Vercel, wrote this README. Phase 1: auth, sessions, profile page, MCP tokens, eval-token endpoint, unit tests; tested the flows in a headless browser. Frontend redesign with the Impeccable design plugin (design system, home with live restaurant list, auth and profile screens), reviewed by the plugin's independent reviewer agent | Stack choice (Next.js monolith, Neon, Gemini), bonus scope, submission checklist, Neon project and Vercel account, git identity, `uat` as deploy branch, design direction (familiar food-app layout with its own identity, bordered) |
 
 ## Architecture
 
