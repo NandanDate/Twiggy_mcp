@@ -14,7 +14,7 @@ export function Shell({
     <div className="min-h-full flex-1 bg-zinc-50 text-zinc-900">
       <header className="border-b border-zinc-200 bg-white">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
-          <Link href="/" className="text-lg font-bold text-orange-600">
+          <Link href="/" className="font-display text-lg font-bold text-orange-600">
             Twiggy Genie
           </Link>
           <nav className="flex items-center gap-4 text-sm">
