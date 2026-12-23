@@ -153,12 +153,12 @@ REST accepts the session cookie or the bearer token; `/mcp` accepts bearer only.
 - Done when: `npm run seed` loads 120 + 3,000 rows; empty app is live on Vercel.
 
 ### Phase 1 — Auth and profile (M1)
-- [ ] Sign up / log in: scrypt (`node:crypto`), httpOnly signed session cookie (`jose`), generic error on bad login.
-- [ ] Profile page: address, city, optional lat/lng (browser geolocation button), diet, allergens, default budget.
-- [ ] MCP token create / revoke on the profile page; tokens stored hashed, shown once.
-- [ ] `POST /api/eval/token`: Zod-validated profile, fresh user, returns `{"token": "..."}`; rate-limited per IP.
-- [ ] Every service function takes `userId`; test that user A cannot read user B's cart or order.
-- [ ] Two seeded demo logins for the README (veg + peanut allergy; nonveg).
+- [x] Sign up / log in: scrypt (`node:crypto`), httpOnly signed session cookie (`jose`), generic error on bad login. Done as server actions; separate `/api/auth/*` REST routes were dropped as duplicate.
+- [x] Profile page: address, city, optional lat/lng (browser geolocation button), diet, allergens, default budget.
+- [x] MCP token create / revoke on the profile page; tokens stored hashed, shown once.
+- [x] `POST /api/eval/token`: Zod-validated profile, fresh user, returns `{"token": "..."}`; rate-limited per IP.
+- [x] Every service function takes `userId`. Profile and token isolation checked end to end; the cart and order isolation test lands with Phase 2, when carts exist.
+- [x] Two seeded demo logins for the README (veg + peanut allergy; nonveg).
 - Done when: sign up, log in, edit profile, create token work on the live URL; isolation test passes.
 
 ### Phase 2 — Commerce API (M2 + guardrails)

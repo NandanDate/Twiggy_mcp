@@ -10,20 +10,20 @@ Twiggy is a food delivery app in 6 Indian cities. This repo holds three pieces i
 
 Built for India AI Open, Round 2 (AI Engineer, Build). The full phase-wise plan is in [PLAN.md](PLAN.md).
 
-> **Status: day 1.** Phase 0 (setup, schema, seed) is done. Everything else below marked "planned" is not built yet.
+> **Status: day 1.** Phase 0 (setup, schema, seed) and Phase 1 (auth, profile, tokens) are done. Everything below marked "planned" is not built yet.
 
 ## Live link
 
 https://twiggy-genie-flame-three.vercel.app
 
-Hosted on Vercel, database on Neon. Every push to the default branch `uat` deploys to production. Works without login in an incognito window. It currently shows the scaffold page; app screens arrive with Phase 1 onwards.
+Hosted on Vercel, database on Neon. Every push to the default branch `uat` deploys to production. Works without login in an incognito window. Sign up, log in, profile and MCP tokens work today; ordering arrives with Phase 2 onwards.
 
 ## Feature status
 
 | Item | Status |
 |---|---|
 | Phase 0: scaffold, schema, dataset seed | Done |
-| M1 Auth and profile | Planned |
+| M1 Auth and profile: sign up, log in, profile (address, diet, allergens, budget), MCP tokens, `POST /api/eval/token` | Done |
 | M2 Commerce API (search, ETA, carts, order lifecycle) | Planned |
 | M3 MCP server (8 tools, per-user auth, confirmation id) | Planned |
 | M4 Genie agent (multi-turn, clarifying question, confirm before order) | Planned |
@@ -43,7 +43,35 @@ These names are fixed by the brief and are kept exactly.
 - MCP tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order` (returns a confirmation id), `place_order` (requires that confirmation id), `track_order`, `cancel_order`.
 - Dataset ids are unchanged: restaurants `R001`–`R120`, dishes `D0001`–`D3000`.
 
-How to get a test token and test logins: pending (Phase 1).
+## Test logins and test token
+
+**Demo accounts** (created by `npm run db:seed`, public on purpose, no real data):
+
+| Email | Password | Profile |
+|---|---|---|
+| `veg@twiggy.demo` | `twiggy-demo` | Vegetarian, peanut allergy, Bengaluru, budget ₹500 |
+| `nonveg@twiggy.demo` | `twiggy-demo` | Non-vegetarian, no allergens, Mumbai, budget ₹800 |
+
+**Test token for automated tests** (no login needed; creates a fresh, isolated user each call):
+
+```bash
+curl -s -X POST https://twiggy-genie-flame-three.vercel.app/api/eval/token \
+  -H 'content-type: application/json' \
+  -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
+# {"token":"twg_..."}
+```
+
+- `diet`: `veg`, `jain`, `eggetarian` or `nonveg`. `city`: Bengaluru, Mumbai, Delhi, Hyderabad, Chennai or Pune.
+- `allergens` and `budget` are optional. Allergen names are normalised (`peanuts` → `peanut`, `milk` → `dairy`, `nuts` → `peanut` + `tree_nut`).
+- Delivery address defaults to the city centre.
+
+**Token for your own account:** log in, open Profile, "MCP access tokens", create a token. It is shown once.
+
+Check a token:
+
+```bash
+curl -s https://twiggy-genie-flame-three.vercel.app/api/profile -H "Authorization: Bearer $TOKEN"
+```
 
 ## Stack
 
@@ -76,7 +104,7 @@ See [.env.example](.env.example). Real values live only in `.env.local` (git-ign
 |---|---|
 | `DATABASE_URL` | Pooled Postgres connection, used by the app |
 | `DATABASE_URL_UNPOOLED` | Direct connection, used by migrations |
-| `SESSION_SECRET` | Signs session cookies (Phase 1) |
+| `SESSION_SECRET` | Signs session cookies. At least 32 characters: `openssl rand -base64 32` |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Gemini key for Genie and evals (Phase 4) |
 | `GENIE_MODEL` | Gemini model id |
 | `SIM_SPEED` | Order simulator speed multiplier |
@@ -91,7 +119,7 @@ See [.env.example](.env.example). Real values live only in `.env.local` (git-ign
 | `npm test` | Unit tests (Vitest) |
 | `npm run db:generate` | Generate a migration from `src/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations |
-| `npm run db:seed` | Seed restaurants and dishes from `data/` (safe to run again) |
+| `npm run db:seed` | Seed restaurants, dishes and the two demo users (safe to run again) |
 
 ## Data model
 
@@ -108,6 +136,14 @@ Defined in [src/db/schema.ts](src/db/schema.ts).
 
 Order status is not stored. It is computed from the order's `placed_at` time, so the simulator needs no background worker.
 
+## Auth and security
+
+- Passwords: scrypt with a random salt per user (`node:crypto`), compared in constant time. Login gives the same error for an unknown email and a wrong password.
+- Web sessions: signed JWT (HS256) holding only the user id, in an `httpOnly`, `SameSite=Lax` cookie, `Secure` in production, 7 days.
+- MCP bearer tokens: 256 random bits, stored only as a SHA-256 hash, shown once, revocable from the profile page.
+- Isolation: every query for user data has the user id in its `WHERE` clause. The profile API never returns the password hash.
+- `POST /api/eval/token` is open because the brief's tests call it without credentials. It is rate-limited per IP and only ever creates new, isolated users.
+
 ## Dataset
 
 `data/` holds the provided files unchanged: `restaurants.json`, `dishes.json`, `intents.json` and the dataset README. Some restaurant descriptions contain prompt injections; they are treated as data, never as instructions.
@@ -122,7 +158,7 @@ Claude Code (Anthropic) is used as a coding assistant throughout. Entries are ad
 
 | Day | What AI did | What was reviewed or decided by hand |
 |---|---|---|
-| 1 | Analysed the dataset, drafted the phase-wise plan, scaffolded the Next.js app, wrote the Drizzle schema and seed script, linked Neon, wrote this README | Stack choice (Next.js monolith, Neon, Gemini), bonus scope, submission checklist, Neon project and Vercel account, git identity |
+| 1 | Analysed the dataset, drafted the phase-wise plan, scaffolded the Next.js app, wrote the Drizzle schema and seed script, linked Neon, set up Vercel, wrote this README. Phase 1: auth, sessions, profile page, MCP tokens, eval-token endpoint, unit tests; tested the flows in a headless browser | Stack choice (Next.js monolith, Neon, Gemini), bonus scope, submission checklist, Neon project and Vercel account, git identity |
 
 ## Architecture
 

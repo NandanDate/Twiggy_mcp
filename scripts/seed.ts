@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, pool } from "../src/db/client";
-import { dishes, restaurants, VEG_TYPES } from "../src/db/schema";
+import { dishes, restaurants, users, VEG_TYPES } from "../src/db/schema";
+import { hashPassword } from "../src/lib/auth/crypto";
+import { CITIES } from "../src/lib/profile";
 
 const Restaurant = z.object({
   id: z.string().regex(/^R\d{3}$/),
@@ -111,6 +113,24 @@ async function main() {
         });
     }
   });
+
+  // Demo logins listed in the README. Public on purpose; they hold no real data.
+  const passwordHash = await hashPassword("twiggy-demo");
+  const demo = [
+    { email: "veg@twiggy.demo", name: "Asha (demo)", city: "Bengaluru", diet: "veg", allergens: ["peanut"], budget: 500 },
+    { email: "nonveg@twiggy.demo", name: "Ravi (demo)", city: "Mumbai", diet: "nonveg", allergens: [], budget: 800 },
+  ] as const;
+  for (const u of demo) {
+    const values = {
+      ...u,
+      allergens: [...u.allergens],
+      passwordHash,
+      address: `${u.city} city centre`,
+      ...CITIES[u.city],
+    };
+    await db.insert(users).values(values).onConflictDoUpdate({ target: users.email, set: values });
+  }
+  console.log(`demo users: ${demo.map((u) => u.email).join(", ")}`);
 
   const [{ r, d }] = (
     await db.execute<{ r: number; d: number }>(
