@@ -3,14 +3,14 @@ import { logout } from "@/app/actions";
 import { ButtonLink, cx, Icon, type IconName, Logo, Tag } from "@/app/ui/kit";
 import { GenieScene } from "@/app/ui/scene";
 
-type Section = "home" | "restaurants" | "profile" | "tokens";
+type Section = "home" | "restaurants" | "chat" | "profile" | "tokens";
 type ShellUser = { name: string | null; email: string | null } | null;
 
-// Chat and Orders are planned screens (PLAN.md phases 4 and 6); shown so the app's shape is clear.
+// Orders is a planned screen (PLAN.md phase 6); shown so the app's shape is clear.
 const NAV: { key: string; label: string; icon: IconName; href?: string; auth?: boolean }[] = [
   { key: "home", label: "Overview", icon: "home", href: "/" },
   { key: "restaurants", label: "Restaurants", icon: "store", href: "/#restaurants" },
-  { key: "chat", label: "Genie chat", icon: "chat" },
+  { key: "chat", label: "Genie chat", icon: "chat", href: "/chat" },
   { key: "orders", label: "Orders", icon: "bag" },
   { key: "profile", label: "Food rules", icon: "user", href: "/profile", auth: true },
   { key: "tokens", label: "MCP tokens", icon: "key", href: "/profile#tokens", auth: true },
@@ -77,7 +77,7 @@ function Sidebar({ user, active }: { user: ShellUser; active: Section }) {
 function MobileTabs({ user, active }: { user: ShellUser; active: Section }) {
   const tabs: { key: string; label: string; icon: IconName; href: string }[] = [
     { key: "home", label: "Home", icon: "home", href: "/" },
-    { key: "restaurants", label: "Restaurants", icon: "store", href: "/#restaurants" },
+    { key: "chat", label: "Genie", icon: "chat", href: "/chat" },
     user
       ? { key: "profile", label: "Food rules", icon: "user", href: "/profile" }
       : { key: "login", label: "Log in", icon: "user", href: "/login" },

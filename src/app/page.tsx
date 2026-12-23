@@ -144,7 +144,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                   </div>
                 </dl>
                 <p className="mt-3 text-[12px] leading-4 text-ink-3">
-                  Preview and confirm work over the API today. The checkout screen arrives with Genie chat.
+                  Ask Genie to preview and place it. Nothing is ordered without your yes.
                 </p>
               </>
             ) : (
@@ -235,8 +235,8 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             cart, and places nothing until you say yes.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <ButtonLink href={user ? "/profile" : "/signup"} variant="key">
-              {user ? "Edit your food rules" : "Create an account"}
+            <ButtonLink href={user ? "/chat" : "/signup"} variant="key">
+              {user ? "Ask Genie" : "Create an account"}
             </ButtonLink>
             <ButtonLink href="#restaurants" variant="onBrand">
               Browse restaurants <Icon name="arrow" className="size-4" />
