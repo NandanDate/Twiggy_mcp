@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { deleteToken } from "@/app/actions";
 import { NewTokenForm, ProfileForm } from "@/app/ui/forms";
 import { btn, FoodMark, Icon, type IconName, type MarkKind, Panel, Tag } from "@/app/ui/kit";
@@ -33,6 +34,8 @@ function Row({ term, icon, children }: { term: string; icon: IconName; children:
 export default async function ProfilePage() {
   const user = await requireSessionUser();
   const tokens = await listTokens(user.id);
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const diet = DIET[user.diet];
 
   return (
@@ -115,6 +118,10 @@ export default async function ProfilePage() {
                 <code className="rounded-md bg-ground px-1.5 py-0.5 font-mono text-[12px] text-ink">/mcp</code> with a
                 token as the bearer. It acts as you: same rules, cart and orders.
               </p>
+              <p className="mb-1.5 text-[13px] font-bold">Claude Code, in a terminal</p>
+              <pre className="mb-4 overflow-x-auto rounded-ctl bg-ink p-3.5 font-mono text-[12px] leading-5 text-white">
+                {`claude mcp add --transport http twiggy \\\n  ${origin}/mcp \\\n  --header "Authorization: Bearer YOUR_TOKEN"`}
+              </pre>
               <NewTokenForm />
               {tokens.length > 0 && (
                 <ul className="mt-5 divide-y divide-rule border-t border-rule">

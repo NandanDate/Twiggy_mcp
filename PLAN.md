@@ -172,10 +172,10 @@ REST accepts the session cookie or the bearer token; `/mcp` accepts bearer only.
 - Done when: `npm test` green; a curl walk-through places and tracks an order.
 
 ### Phase 3 — MCP server (M3)
-- [ ] `src/lib/mcp/server.ts` registers the 8 tools over the commerce layer; `src/app/mcp/route.ts` does bearer auth and transport.
-- [ ] Test asserting the exact tool-name list.
-- [ ] `scripts/mcp-smoke.ts`: with an eval token, runs search → menu → add → view → preview → place → track → cancel, then trap cases: allergen dish, diet-violating dish, closed restaurant, place without id, fake id, expired id, reused id, cart changed after preview, >₹2,000 without ack, injected restaurant (address unchanged).
-- [ ] Manual check in MCP Inspector and Claude Desktop or Cursor against the live URL.
+- [x] `src/lib/mcp/server.ts` registers the 8 tools over the commerce layer, each with input and output schemas and tool annotations; `src/app/mcp/route.ts` does bearer auth, per-user rate limit and the stateless Streamable HTTP transport (JSON responses).
+- [x] Test asserting the exact tool-name list (`tests/mcp.db.test.ts`, through a real MCP client).
+- [x] `scripts/mcp-smoke.ts` (`npm run mcp:smoke -- <url>`): 31 checks over real HTTP: full order flow, then allergen dish, diet-violating dish, closed restaurant, place without id, fake id, reused id, another user's id, cart changed after preview, above ₹2,000 without ack, injected restaurant (address unchanged). Expired id is covered by the database test.
+- [ ] Manual check in MCP Inspector and Claude Desktop or Cursor against the live URL (needs a person at the client).
 - Done when: smoke script passes against the deployed `/mcp`; a real client places an order.
 
 ### Phase 4 — Genie agent and web app (M4 + G1)

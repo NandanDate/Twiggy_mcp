@@ -176,7 +176,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-[13px] leading-5 text-ink-3">Accounts and tokens are live. The tools ship in the next release.</p>
+        <p className="mt-3 text-[13px] leading-5 text-ink-3">Live now. Create a token, add the server to your client, and order by chat.</p>
         <ButtonLink href={user ? "/profile#tokens" : "/signup"} variant="plain" className="mt-4 w-full">
           <Icon name="key" className="size-4" />
           {user ? "Manage tokens" : "Sign up to get a token"}

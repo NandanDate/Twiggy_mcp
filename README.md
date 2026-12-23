@@ -10,7 +10,7 @@ Twiggy is a food delivery app in 6 Indian cities. This repo holds three pieces i
 
 Built for India AI Open, Round 2 (AI Engineer, Build). The full phase-wise plan is in [PLAN.md](PLAN.md).
 
-> **Status: day 1.** Phase 0 (setup, schema, seed), Phase 1 (auth, profile, tokens) and Phase 2 (commerce API with guardrails) are done. Everything below marked "planned" is not built yet.
+> **Status: day 1.** Phase 0 (setup, schema, seed), Phase 1 (auth, profile, tokens), Phase 2 (commerce API with guardrails) and Phase 3 (MCP server) are done. Everything below marked "planned" is not built yet.
 
 ## Live link
 
@@ -25,14 +25,53 @@ Hosted on Vercel, database on Neon. Every push to the default branch `uat` deplo
 | Phase 0: scaffold, schema, dataset seed | Done |
 | M1 Auth and profile: sign up, log in, profile (address, diet, allergens, budget), MCP tokens, `POST /api/eval/token` | Done |
 | M2 Commerce API: search with filters and delivery time, menu, cart, preview, place, track, cancel, history (REST) | Done |
-| M3 MCP server (8 tools, per-user auth, confirmation id) | Planned |
+| M3 MCP server at `/mcp`: 8 tools with input and output schemas, bearer token per user, confirmation id enforced in code | Done |
 | M4 Genie agent (multi-turn, clarifying question, confirm before order) | Planned |
-| M5 Guardrails in code: diet, allergens, confirmation id, ₹2,000 and budget re-ask, closed restaurants, address only from profile, sanitised descriptions | Done in the commerce layer; MCP tools on top are planned |
+| M5 Guardrails in code: diet, allergens, confirmation id, ₹2,000 and budget re-ask, closed restaurants, address only from profile, sanitised descriptions | Done; the MCP tools and the REST API share the same checks |
 | M6 Evals (40 intents) | Planned |
 | G1 Streaming replies with tool-call trace | Planned |
 | G2 Preference memory | Planned |
 | G3 Live order tracking (SSE) | Planned |
 | Bonus: Hinglish, voice, time/weather suggestions, group orders | Planned |
+
+## Using the MCP server
+
+Endpoint: `https://twiggy-genie-flame-three.vercel.app/mcp` (Streamable HTTP, stateless). Auth: `Authorization: Bearer <token>`.
+
+1. Get a token: log in and open **MCP tokens**, or call `POST /api/eval/token` (below).
+2. Add the server to a client.
+
+Claude Code:
+
+```bash
+claude mcp add --transport http twiggy https://twiggy-genie-flame-three.vercel.app/mcp \
+  --header "Authorization: Bearer YOUR_TOKEN"
+```
+
+Cursor (`~/.cursor/mcp.json`) and other clients that take a URL and headers:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "https://twiggy-genie-flame-three.vercel.app/mcp",
+      "headers": { "Authorization": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+MCP Inspector: `npx @modelcontextprotocol/inspector`, transport "Streamable HTTP", the URL above, and the bearer header.
+
+3. Ask for food. The assistant searches, fills the cart, shows a preview and places the order only after you say yes.
+
+Each tool returns `structuredContent` and the same JSON as text. Failures set `isError` and carry `{"error", "code", "hint"}`.
+
+Check a deployment end to end (31 checks, including the allergen, diet, confirmation, ₹2,000 and injection traps):
+
+```bash
+npm run mcp:smoke -- https://twiggy-genie-flame-three.vercel.app
+```
 
 ## Commerce API
 
@@ -187,6 +226,7 @@ Claude Code (Anthropic) is used as a coding assistant throughout. Entries are ad
 |---|---|---|
 | 1 | Analysed the dataset, drafted the phase-wise plan, scaffolded the Next.js app, wrote the Drizzle schema and seed script, linked Neon, set up Vercel, wrote this README. Phase 1: auth, sessions, profile page, MCP tokens, eval-token endpoint, unit tests; tested the flows in a headless browser. Frontend redesign with the Impeccable design plugin (design system, home with live restaurant list, auth and profile screens), reviewed by the plugin's independent reviewer agent | Stack choice (Next.js monolith, Neon, Gemini), bonus scope, submission checklist, Neon project and Vercel account, git identity, `uat` as deploy branch, design direction (familiar food-app layout with its own identity, bordered) |
 | 1 | UI rework after feedback (red and white theme, split-screen sign-in, app layout). Phase 2: commerce rules, service, REST routes, 55 tests, cart wired into the home page. | Rejected the first bordered design and gave two reference screenshots and the red/white theme. Asked for local verification before each deploy. Checked the REST flow with curl and the cart in a browser. |
+| 1 | Phase 3: MCP server (8 tools, schemas, route, auth), smoke script, MCP tests. | Asked how the MCP server is used; client config snippets added to README and the profile page. Smoke test run locally and against the live URL. |
 
 ## Architecture
 
