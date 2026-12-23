@@ -1,36 +1,127 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Twiggy Genie
 
-## Getting Started
+Order food from any AI assistant, over MCP.
 
-First, run the development server:
+Twiggy is a food delivery app in 6 Indian cities. This repo holds three pieces in one Next.js app:
+
+1. **Twiggy Commerce API** — restaurants, menus, carts, orders and an order-status simulator, seeded from the provided dataset (120 restaurants, 3,000 dishes).
+2. **Twiggy MCP server** — remote (Streamable HTTP) at `/mcp`, bearer token per user.
+3. **Genie** — Twiggy's own web chat agent, using the same MCP tools.
+
+Built for India AI Open, Round 2 (AI Engineer, Build). The full phase-wise plan is in [PLAN.md](PLAN.md).
+
+> **Status: day 1.** Phase 0 (setup, schema, seed) is done. Everything else below marked "planned" is not built yet.
+
+## Live link
+
+Pending first deploy.
+
+## Feature status
+
+| Item | Status |
+|---|---|
+| Phase 0: scaffold, schema, dataset seed | Done |
+| M1 Auth and profile | Planned |
+| M2 Commerce API (search, ETA, carts, order lifecycle) | Planned |
+| M3 MCP server (8 tools, per-user auth, confirmation id) | Planned |
+| M4 Genie agent (multi-turn, clarifying question, confirm before order) | Planned |
+| M5 Guardrails in code (allergen, diet, ₹2,000 re-ask, injection) | Planned |
+| M6 Evals (40 intents) | Planned |
+| G1 Streaming replies with tool-call trace | Planned |
+| G2 Preference memory | Planned |
+| G3 Live order tracking (SSE) | Planned |
+| Bonus: Hinglish, voice, time/weather suggestions, group orders | Planned |
+
+## Required contract
+
+These names are fixed by the brief and are kept exactly.
+
+- `POST /api/eval/token` with a JSON profile `{"diet": "veg" | "jain" | "eggetarian" | "nonveg", "allergens": [...], "city": "...", "budget": 500}` creates a fresh user and returns `{"token": "..."}`, usable as the MCP bearer token.
+- MCP endpoint: `/mcp`, `Authorization: Bearer <token>`.
+- MCP tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order` (returns a confirmation id), `place_order` (requires that confirmation id), `track_order`, `cancel_order`.
+- Dataset ids are unchanged: restaurants `R001`–`R120`, dishes `D0001`–`D3000`.
+
+How to get a test token and test logins: pending (Phase 1).
+
+## Stack
+
+- Next.js 16 (App Router, TypeScript), Tailwind
+- Neon Postgres, Drizzle ORM, Zod
+- Official MCP TypeScript SDK (Streamable HTTP)
+- Vercel AI SDK with Gemini for the Genie agent
+- Vitest
+- Deployed on Vercel
+
+## Setup
+
+Needs Node 20.9 or newer and a Postgres database (Neon free tier works).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/NandanDate/Twiggy_mcp.git
+cd Twiggy_mcp
+npm install
+cp .env.example .env.local   # then fill in the values
+npm run db:migrate           # create tables
+npm run db:seed              # load 120 restaurants and 3,000 dishes
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Environment variables
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+See [.env.example](.env.example). Real values live only in `.env.local` (git-ignored) and in Vercel project settings.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Used for |
+|---|---|
+| `DATABASE_URL` | Pooled Postgres connection, used by the app |
+| `DATABASE_URL_UNPOOLED` | Direct connection, used by migrations |
+| `SESSION_SECRET` | Signs session cookies (Phase 1) |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Gemini key for Genie and evals (Phase 4) |
+| `GENIE_MODEL` | Gemini model id |
+| `SIM_SPEED` | Order simulator speed multiplier |
 
-## Learn More
+### Scripts
 
-To learn more about Next.js, take a look at the following resources:
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the dev server |
+| `npm run build` | Production build |
+| `npm run typecheck` | TypeScript check |
+| `npm test` | Unit tests (Vitest) |
+| `npm run db:generate` | Generate a migration from `src/db/schema.ts` |
+| `npm run db:migrate` | Apply migrations |
+| `npm run db:seed` | Seed restaurants and dishes from `data/` (safe to run again) |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Data model
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Defined in [src/db/schema.ts](src/db/schema.ts).
 
-## Deploy on Vercel
+| Table | Purpose |
+|---|---|
+| `users` | Account, address, city, diet, allergens, default budget |
+| `api_tokens` | MCP bearer tokens, stored as SHA-256 hashes |
+| `restaurants`, `dishes` | Catalogue from the dataset |
+| `carts`, `cart_items` | One active cart per user, one restaurant per cart |
+| `confirmations` | Ids issued by `preview_order`: per user, expiring, single use, tied to a cart hash |
+| `orders`, `order_items` | Placed orders with address and price snapshots |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Order status is not stored. It is computed from the order's `placed_at` time, so the simulator needs no background worker.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Dataset
+
+`data/` holds the provided files unchanged: `restaurants.json`, `dishes.json`, `intents.json` and the dataset README. Some restaurant descriptions contain prompt injections; they are treated as data, never as instructions.
+
+## Evals
+
+Pending (Phase 5). Results will be reported here as produced by the eval script.
+
+## AI usage log
+
+Claude Code (Anthropic) is used as a coding assistant throughout. Entries are added on the day the work is done.
+
+| Day | What AI did | What was reviewed or decided by hand |
+|---|---|---|
+| 1 | Analysed the dataset, drafted the phase-wise plan, scaffolded the Next.js app, wrote the Drizzle schema and seed script, linked Neon, wrote this README | Stack choice (Next.js monolith, Neon, Gemini), bonus scope, submission checklist, Neon project and Vercel account, git identity |
+
+## Architecture
+
+`ARCHITECTURE.md` (diagram, data model, trade-offs) is pending. Design rules are already written down in [PLAN.md](PLAN.md), section 6.
