@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { ButtonLink, cuisineEmoji, cx, foodEmoji, FoodMark, Icon, Panel, Plate, Rating, Tag } from "@/app/ui/kit";
 import { FloatingPlates, OrderDemo } from "@/app/ui/scene";
+import { CartButton } from "@/app/ui/cart";
 import { AppShell, Avatar } from "@/app/ui/shell";
 import { sessionUser } from "@/lib/auth/users";
 import { cuisinesIn, popularDishes, restaurantsIn } from "@/lib/commerce/browse";
+import { blockedReasons } from "@/lib/commerce/rules";
+import { viewCart } from "@/lib/commerce/service";
 import { CITY_NAMES, resolveCity } from "@/lib/profile";
 
 const TOOLS = [
@@ -51,7 +54,11 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const q = (one(params.q) ?? "").trim().slice(0, 60) || undefined;
   const cuisines = await cuisinesIn(city);
   const cuisine = cuisines.find((c) => c.cuisine === one(params.cuisine))?.cuisine;
-  const [restaurants, dishes] = await Promise.all([restaurantsIn(city, cuisine, q), popularDishes(city, cuisine, q)]);
+  const [restaurants, dishes, cart] = await Promise.all([
+    restaurantsIn(city, cuisine, q),
+    popularDishes(city, cuisine, q),
+    user ? viewCart(user) : null,
+  ]);
   const open = restaurants.filter((r) => r.isOpen).length;
   const showAll = one(params.all) === "1" || restaurants.length <= 8;
   const shown = showAll ? restaurants : restaurants.slice(0, 6);
@@ -100,18 +107,53 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             </ul>
           </Panel>
 
-          <Panel title="Your order" className="animate-rise [animation-delay:100ms]">
-            <div className="flex flex-col items-center rounded-2xl bg-ground px-4 py-7 text-center">
-              <Plate emoji="🛍️" className="animate-float size-16 text-3xl" />
-              <p className="mt-3 font-display text-base font-extrabold">Your cart is empty</p>
-              <p className="mt-1 text-[13px] leading-5 text-ink-3">
-                Cart, order preview and live tracking open with the next release. Your food rules are already saved.
-              </p>
-            </div>
-            <div className="mt-4 flex items-center justify-between border-t border-dashed border-rule pt-4 text-sm">
-              <span className="text-ink-3">Total</span>
-              <span className="font-display text-xl font-extrabold tabular-nums">₹0</span>
-            </div>
+          <Panel title="Your order" aside={cart?.restaurant?.name} className="animate-rise [animation-delay:100ms]">
+            {cart && cart.items.length > 0 ? (
+              <>
+                <ul className="space-y-3">
+                  {cart.items.map((i) => (
+                    <li key={i.dish_id} className="flex items-center gap-3">
+                      <Plate emoji={foodEmoji(i.name)} className="size-11 text-xl" />
+                      <div className="min-w-0 grow">
+                        <p className="truncate text-sm font-bold">{i.name}</p>
+                        <p className="text-[12px] tabular-nums text-ink-3">
+                          {rupees(i.price)} × {i.quantity}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <CartButton dishId={i.dish_id} name={i.name} quantity={-1} small />
+                        <span className="w-5 text-center text-sm font-extrabold tabular-nums">{i.quantity}</span>
+                        <CartButton dishId={i.dish_id} name={i.name} small />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {cart.warnings.map((w) => (
+                  <p key={w} className="mt-3 rounded-xl bg-sun-tint px-3 py-2 text-[12px] font-semibold leading-4 text-[#7a4b00]">
+                    {w.replace(/ Ask the user.*$/, "")}
+                  </p>
+                ))}
+                <dl className="mt-4 space-y-1.5 border-t border-dashed border-rule pt-4 text-sm">
+                  <div className="flex justify-between">
+                    <dt className="text-ink-3">Delivery time</dt>
+                    <dd className="font-bold tabular-nums">{cart.eta_minutes} min</dd>
+                  </div>
+                  <div className="flex items-baseline justify-between">
+                    <dt className="text-ink-3">Total</dt>
+                    <dd className="font-display text-xl font-extrabold tabular-nums">{rupees(cart.total)}</dd>
+                  </div>
+                </dl>
+                <p className="mt-3 text-[12px] leading-4 text-ink-3">
+                  Preview and confirm work over the API today. The checkout screen arrives with Genie chat.
+                </p>
+              </>
+            ) : (
+              <div className="flex flex-col items-center rounded-2xl bg-ground px-4 py-7 text-center">
+                <Plate emoji="🛍️" className="animate-float size-16 text-3xl" />
+                <p className="mt-3 font-display text-base font-extrabold">Your cart is empty</p>
+                <p className="mt-1 text-[13px] leading-5 text-ink-3">Tap + on a dish. Your food rules are checked on every add.</p>
+              </div>
+            )}
           </Panel>
         </>
       ) : (
@@ -279,14 +321,21 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                   <p className="truncate text-[13px] text-ink-3">{d.restaurant}</p>
                   <div className="mt-auto flex items-center justify-between pt-2">
                     <span className="font-display text-lg font-extrabold tabular-nums">{rupees(d.price)}</span>
-                    <button
-                      disabled
-                      aria-label={`Add ${d.name} to cart. Opens with the next release.`}
-                      title="Cart opens with the next release"
-                      className="grid size-9 place-items-center rounded-xl bg-brand text-white shadow-glow disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
-                    >
-                      <Icon name="plus" className="size-[18px]" />
-                    </button>
+{user ? (
+                      <CartButton
+                        dishId={d.id}
+                        name={d.name}
+                        blocked={blockedReasons(user, d).map((r) => r.message).join(" ") || undefined}
+                      />
+                    ) : (
+                      <Link
+                        href="/login"
+                        aria-label={`Log in to add ${d.name}`}
+                        className="grid size-9 place-items-center rounded-xl bg-brand text-white shadow-glow transition-transform hover:scale-110"
+                      >
+                        <Icon name="plus" className="size-[18px]" />
+                      </Link>
+                    )}
                   </div>
                 </div>
               </li>

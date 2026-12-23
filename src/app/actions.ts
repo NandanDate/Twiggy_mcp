@@ -101,3 +101,28 @@ export async function deleteToken(form: FormData) {
   if (id.success) await revokeToken(user.id, id.data);
   revalidatePath("/profile");
 }
+
+/** Cart edit from the home page. Rules are enforced by the commerce service, the same one the API and MCP use. */
+export async function cartEdit(_prev: FormState, form: FormData): Promise<FormState> {
+  const user = await requireSessionUser();
+  const { addToCart } = await import("@/lib/commerce/service");
+  const { CommerceError } = await import("@/lib/commerce/rules");
+  const { AddToCartInput, parse } = await import("@/lib/commerce/schemas");
+  try {
+    await addToCart(
+      user,
+      parse(AddToCartInput, {
+        dish_id: text(form, "dish_id"),
+        quantity: Number(text(form, "quantity") || 1),
+        replace_cart: form.get("replace_cart") === "1",
+      }),
+    );
+  } catch (e) {
+    if (e instanceof CommerceError) {
+      return { error: e.code === "DIFFERENT_RESTAURANT" ? "Your cart has dishes from another restaurant." : e.message, ok: e.code };
+    }
+    throw e;
+  }
+  revalidatePath("/");
+  return undefined;
+}

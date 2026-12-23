@@ -67,7 +67,7 @@ export function OrderDemo({ className }: { className?: string }) {
         </span>
       </div>
       <p className="mt-3 text-[12px] leading-4 text-ink-3">
-        Example from the sample catalogue. Ordering opens with the next release.
+        Example from the sample catalogue, with real match counts.
       </p>
     </div>
   );

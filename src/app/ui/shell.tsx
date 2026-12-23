@@ -6,7 +6,7 @@ import { GenieScene } from "@/app/ui/scene";
 type Section = "home" | "restaurants" | "profile" | "tokens";
 type ShellUser = { name: string | null; email: string | null } | null;
 
-// Chat and Orders are planned screens (see PLAN.md phases 4 and 2); shown so the app's shape is clear.
+// Chat and Orders are planned screens (PLAN.md phases 4 and 6); shown so the app's shape is clear.
 const NAV: { key: string; label: string; icon: IconName; href?: string; auth?: boolean }[] = [
   { key: "home", label: "Overview", icon: "home", href: "/" },
   { key: "restaurants", label: "Restaurants", icon: "store", href: "/#restaurants" },

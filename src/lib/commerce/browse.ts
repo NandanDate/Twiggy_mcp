@@ -23,6 +23,8 @@ export type PopularDish = BrowseDish & {
   spiceLevel: number;
   prepMinutes: number;
   restaurant: string;
+  jainFriendly: boolean;
+  allergens: string[];
 };
 
 const like = (q?: string) => (q ? `%${q.replace(/[%_\\]/g, "\\$&")}%` : null);
@@ -62,7 +64,8 @@ export async function popularDishes(city: string, cuisine?: string, q?: string):
   const { rows } = await db.execute<PopularDish>(sql`
     select * from (
       select distinct on (r.id) d.id, d.name, d.veg_type as "vegType", d.price, d.rating,
-             d.spice_level as "spiceLevel", d.prep_minutes as "prepMinutes", r.name as restaurant
+             d.spice_level as "spiceLevel", d.prep_minutes as "prepMinutes", r.name as restaurant,
+             d.jain_friendly as "jainFriendly", d.allergens
       from dishes d join restaurants r on r.id = d.restaurant_id
       where r.city = ${city} and r.is_open ${cuisine ? sql`and r.cuisine = ${cuisine}` : sql``}
         ${pat ? sql`and (d.name ilike ${pat} or r.name ilike ${pat})` : sql``}

@@ -162,12 +162,13 @@ REST accepts the session cookie or the bearer token; `/mcp` accepts bearer only.
 - Done when: sign up, log in, edit profile, create token work on the live URL; isolation test passes.
 
 ### Phase 2 — Commerce API (M2 + guardrails)
-- [ ] `guardrails.ts`, `eta.ts`, `simulator.ts` with unit tests first (pure functions).
-- [ ] `search.ts`: filters for cuisine, veg, price, rating, ETA, spice, text over dish and restaurant names; city defaults to profile.
-- [ ] `cart.ts`: add, set quantity, remove, clear, single-restaurant rule.
-- [ ] `confirmations.ts`, `orders.ts`: preview, place, track, cancel.
-- [ ] REST routes (section 8).
-- [ ] Tests: guardrail matrix (4 diets × 7 allergens + synonyms), confirmation rules (missing, expired, reused, other user's, cart changed), ack rules (>₹2,000, over budget), ETA, lifecycle and cancel window, closed restaurant.
+- [x] Pure rules with unit tests: diet, allergens, acknowledgements, cart hash, ETA, order lifecycle, description sanitiser. One file, `src/lib/commerce/rules.ts`, instead of the three planned.
+- [x] Search: filters for cuisine, veg, price, rating, ETA, spice, extra allergens, text over dish, restaurant and cuisine names; city defaults to profile; exact matches preferred, partial matches flagged.
+- [x] Cart: add, set quantity, remove, clear, single-restaurant rule (`replace_cart`), row lock per user.
+- [x] Preview, place, track, cancel, history. Service in one file, `src/lib/commerce/service.ts`.
+- [x] REST routes (section 8), shared Zod schemas in `schemas.ts`, typed errors with `code` and `hint`.
+- [x] Tests: 55 new (41 unit, 14 against the database) covering the guardrail matrix, confirmation rules (missing, fake, other user's, expired, reused, concurrent, cart changed), ack rules, ETA, lifecycle, cancel window, closed restaurant, isolation, injection.
+- [x] Home page: dish "+" and the cart panel use the same service.
 - Done when: `npm test` green; a curl walk-through places and tracks an order.
 
 ### Phase 3 — MCP server (M3)

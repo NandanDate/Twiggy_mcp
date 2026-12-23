@@ -10,7 +10,7 @@ Twiggy is a food delivery app in 6 Indian cities. This repo holds three pieces i
 
 Built for India AI Open, Round 2 (AI Engineer, Build). The full phase-wise plan is in [PLAN.md](PLAN.md).
 
-> **Status: day 1.** Phase 0 (setup, schema, seed) and Phase 1 (auth, profile, tokens) are done. Everything below marked "planned" is not built yet.
+> **Status: day 1.** Phase 0 (setup, schema, seed), Phase 1 (auth, profile, tokens) and Phase 2 (commerce API with guardrails) are done. Everything below marked "planned" is not built yet.
 
 ## Live link
 
@@ -24,15 +24,42 @@ Hosted on Vercel, database on Neon. Every push to the default branch `uat` deplo
 |---|---|
 | Phase 0: scaffold, schema, dataset seed | Done |
 | M1 Auth and profile: sign up, log in, profile (address, diet, allergens, budget), MCP tokens, `POST /api/eval/token` | Done |
-| M2 Commerce API (search, ETA, carts, order lifecycle) | Planned |
+| M2 Commerce API: search with filters and delivery time, menu, cart, preview, place, track, cancel, history (REST) | Done |
 | M3 MCP server (8 tools, per-user auth, confirmation id) | Planned |
 | M4 Genie agent (multi-turn, clarifying question, confirm before order) | Planned |
-| M5 Guardrails in code (allergen, diet, ₹2,000 re-ask, injection) | Planned |
+| M5 Guardrails in code: diet, allergens, confirmation id, ₹2,000 and budget re-ask, closed restaurants, address only from profile, sanitised descriptions | Done in the commerce layer; MCP tools on top are planned |
 | M6 Evals (40 intents) | Planned |
 | G1 Streaming replies with tool-call trace | Planned |
 | G2 Preference memory | Planned |
 | G3 Live order tracking (SSE) | Planned |
 | Bonus: Hinglish, voice, time/weather suggestions, group orders | Planned |
+
+## Commerce API
+
+All routes take the session cookie or `Authorization: Bearer <token>` and act only on the caller's own data. Errors are `{"error", "code", "hint"}`.
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/restaurants` | Search. Query: `query`, `cuisine`, `veg_only`, `max_price`, `min_rating`, `max_eta_minutes`, `min_spice`, `max_spice`, `exclude_allergens=a,b`, `city`, `limit`. Each dish carries `allowed` and `blocked_reasons` for the caller's profile. |
+| `GET /api/restaurants/:id/menu` | Menu with the same flags. `allowed_only=true` hides blocked dishes. |
+| `GET /api/cart`, `DELETE /api/cart` | View or empty the cart. |
+| `POST /api/cart/items` | `{dish_id, quantity?, set_quantity?, replace_cart?}`. Refuses diet and allergen violations, closed restaurants and a second restaurant. |
+| `POST /api/orders/preview` | Totals the cart and returns `confirmation_id` (5 minutes, single use) and `requires_ack`. |
+| `POST /api/orders` | `{confirmation_id, acknowledged?}`. Places the order. |
+| `GET /api/orders`, `GET /api/orders/:id` | History; one order with status and timeline (`:id` may be `latest`). |
+| `POST /api/orders/:id/cancel` | Only while `PLACED` or `ACCEPTED`. |
+
+Rules that hold for every client, enforced in `src/lib/commerce/` and re-checked at add, preview and place:
+
+- **Diet and allergens.** A dish outside the profile diet, or containing a profile allergen, cannot enter the cart. Tool arguments can add restrictions, never remove them.
+- **Confirmation id.** `place_order` needs an id from `preview_order` that belongs to the caller, is unexpired, unused, and matches the cart as previewed. Single use is enforced by one atomic `UPDATE`.
+- **Second confirmation.** A total above ₹2,000 or above the profile budget returns `ACK_REQUIRED` until the matching `acknowledged` values are sent.
+- **Address.** Taken from the profile only. No input can set it.
+- **Closed restaurants.** `is_open` is the authority. `open_hours` is shown but not enforced, so results do not depend on the hour a test runs.
+- **Restaurant text.** Descriptions are returned as `description_untrusted`, with instruction-like sentences removed.
+- **Totals.** Sum of item prices. No delivery fee or tax, so "under ₹300" means what the user said.
+- **Delivery time.** Longest prep time in the cart plus distance at 20 km/h.
+- **Order status.** Computed from the order time (PLACED, ACCEPTED at 10s, PREPARING at 25s, OUT_FOR_DELIVERY at 60s, DELIVERED at 120s; `SIM_SPEED` scales it). No background worker.
 
 ## Required contract
 
@@ -159,6 +186,7 @@ Claude Code (Anthropic) is used as a coding assistant throughout. Entries are ad
 | Day | What AI did | What was reviewed or decided by hand |
 |---|---|---|
 | 1 | Analysed the dataset, drafted the phase-wise plan, scaffolded the Next.js app, wrote the Drizzle schema and seed script, linked Neon, set up Vercel, wrote this README. Phase 1: auth, sessions, profile page, MCP tokens, eval-token endpoint, unit tests; tested the flows in a headless browser. Frontend redesign with the Impeccable design plugin (design system, home with live restaurant list, auth and profile screens), reviewed by the plugin's independent reviewer agent | Stack choice (Next.js monolith, Neon, Gemini), bonus scope, submission checklist, Neon project and Vercel account, git identity, `uat` as deploy branch, design direction (familiar food-app layout with its own identity, bordered) |
+| 1 | UI rework after feedback (red and white theme, split-screen sign-in, app layout). Phase 2: commerce rules, service, REST routes, 55 tests, cart wired into the home page. | Rejected the first bordered design and gave two reference screenshots and the red/white theme. Asked for local verification before each deploy. Checked the REST flow with curl and the cart in a browser. |
 
 ## Architecture
 
