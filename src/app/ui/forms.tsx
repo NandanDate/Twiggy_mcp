@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 import { createToken, type FormState, login, saveProfile, signup } from "@/app/actions";
-import { btn, cx, field, fieldLabel, FoodMark, hint, type MarkKind, Notice } from "@/app/ui/kit";
+import { btn, cx, field, fieldLabel, FoodMark, hint, Icon, type IconName, type MarkKind, Notice } from "@/app/ui/kit";
 import { ALLERGENS } from "@/lib/commerce/allergens";
 import { CITY_NAMES } from "@/lib/profile";
 
@@ -41,15 +41,23 @@ function Message({ state }: { state: FormState }) {
   return null;
 }
 
-/** A group of fields under one ruled heading. */
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+/** A group of fields under one heading. */
+function Group({ title, icon, children }: { title: string; icon: IconName; children: React.ReactNode }) {
   return (
-    <div className="border-t-[1.5px] border-ink px-4 py-5 first:border-t-0 sm:px-5">
-      <h3 className="mb-4 font-sans text-[15px] font-bold">{title}</h3>
+    <div className="border-t border-rule py-6 first:border-t-0 first:pt-0">
+      <h3 className="mb-4 flex items-center gap-2.5 text-base font-extrabold">
+        <span className="grid size-8 place-items-center rounded-full bg-brand-tint text-brand-deep">
+          <Icon name={icon} className="size-4" />
+        </span>
+        {title}
+      </h3>
       <div className="space-y-4">{children}</div>
     </div>
   );
 }
+
+const choice =
+  "cursor-pointer rounded-ctl border border-rule bg-paper transition-[border-color,box-shadow,background-color,transform] duration-200 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-soft has-[:focus-visible]:outline-[2.5px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand";
 
 function ProfileFields({ values }: { values?: ProfileValues }) {
   const lat = useRef<HTMLInputElement>(null);
@@ -72,7 +80,7 @@ function ProfileFields({ values }: { values?: ProfileValues }) {
 
   return (
     <>
-      <Group title="Delivery">
+      <Group title="Delivery" icon="pin">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className={fieldLabel} htmlFor="name">
@@ -109,7 +117,7 @@ function ProfileFields({ values }: { values?: ProfileValues }) {
           <div className="flex flex-wrap items-center gap-2">
             <input
               ref={lat}
-              className={cx(field, "!w-36 font-mono !text-sm")}
+              className={cx(field, "!w-32 font-mono !text-sm")}
               name="lat"
               type="number"
               step="any"
@@ -119,7 +127,7 @@ function ProfileFields({ values }: { values?: ProfileValues }) {
             />
             <input
               ref={lng}
-              className={cx(field, "!w-36 font-mono !text-sm")}
+              className={cx(field, "!w-32 font-mono !text-sm")}
               name="lng"
               type="number"
               step="any"
@@ -128,6 +136,7 @@ function ProfileFields({ values }: { values?: ProfileValues }) {
               defaultValue={values?.lng ?? ""}
             />
             <button type="button" onClick={locate} disabled={geo === "busy"} className={btn.plain}>
+              <Icon name="pin" className="size-4" />
               {geo === "busy" ? "Locating…" : "Use my location"}
             </button>
           </div>
@@ -139,14 +148,14 @@ function ProfileFields({ values }: { values?: ProfileValues }) {
         </fieldset>
       </Group>
 
-      <Group title="Diet">
+      <Group title="Diet" icon="store">
         <fieldset>
           <legend className="sr-only">Diet</legend>
           <div className="grid gap-2.5 sm:grid-cols-2">
             {DIETS.map((d, i) => (
               <label
                 key={d.value}
-                className="flex cursor-pointer items-start gap-3 rounded-ctl border-[1.5px] border-rule bg-paper p-3 hover:border-ink has-[:checked]:border-brand has-[:checked]:bg-brand-tint has-[:focus-visible]:outline-[2.5px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand"
+                className={cx(choice, "flex items-start gap-3 p-3.5 has-[:checked]:border-brand has-[:checked]:bg-brand-tint has-[:checked]:shadow-soft")}
               >
                 <input
                   type="radio"
@@ -158,7 +167,7 @@ function ProfileFields({ values }: { values?: ProfileValues }) {
                   required
                 />
                 <span className="min-w-0">
-                  <span className="flex items-center gap-1.5 text-[15px] font-semibold">
+                  <span className="flex items-center gap-1.5 text-[15px] font-bold">
                     {d.label}
                     <span className="flex gap-0.5">
                       {d.marks.map((m) => (
@@ -174,14 +183,17 @@ function ProfileFields({ values }: { values?: ProfileValues }) {
         </fieldset>
       </Group>
 
-      <Group title="Allergens">
+      <Group title="Allergens" icon="lock">
         <fieldset>
           <legend className="sr-only">Allergens</legend>
           <div className="flex flex-wrap gap-2">
             {ALLERGENS.map((a) => (
               <label
                 key={a}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-ctl border-[1.5px] border-rule bg-paper px-3 py-2 text-sm font-semibold hover:border-ink has-[:checked]:border-danger has-[:checked]:bg-danger-tint has-[:checked]:text-danger has-[:focus-visible]:outline-[2.5px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand"
+                className={cx(
+                  choice,
+                  "inline-flex items-center gap-2 !rounded-full px-3.5 py-2 text-sm font-bold has-[:checked]:border-danger has-[:checked]:bg-danger-tint has-[:checked]:text-danger",
+                )}
               >
                 <input
                   type="checkbox"
@@ -205,17 +217,17 @@ function ProfileFields({ values }: { values?: ProfileValues }) {
         </fieldset>
       </Group>
 
-      <Group title="Budget">
+      <Group title="Budget" icon="bag">
         <div>
           <label className={fieldLabel} htmlFor="budget">
             Usual spend per order
           </label>
-          <div className="flex w-44 overflow-hidden rounded-ctl border-[1.5px] border-ink bg-paper focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-tint">
-            <span className="grid w-10 place-items-center border-r-[1.5px] border-ink bg-ground text-[15px] font-bold">
+          <div className="relative w-44">
+            <span className="pointer-events-none absolute inset-y-0 left-4 grid place-items-center text-[15px] font-extrabold text-ink-2">
               ₹
             </span>
             <input
-              className="w-full bg-transparent px-3 py-2.5 text-[15px] outline-none placeholder:text-ink-3"
+              className={cx(field, "!pl-9")}
               id="budget"
               name="budget"
               type="number"
@@ -232,57 +244,128 @@ function ProfileFields({ values }: { values?: ProfileValues }) {
   );
 }
 
-function Credentials({ newPassword }: { newPassword: boolean }) {
+function Credentials({
+  newPassword,
+  email,
+  password,
+}: {
+  newPassword: boolean;
+  email?: React.Ref<HTMLInputElement>;
+  password?: React.Ref<HTMLInputElement>;
+}) {
+  const [show, setShow] = useState(false);
   return (
     <>
       <div>
         <label className={fieldLabel} htmlFor="email">
           Email
         </label>
-        <input className={field} id="email" name="email" type="email" autoComplete="email" required />
+        <div className="relative">
+          <Icon name="mail" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-3" />
+          <input
+            ref={email}
+            className={cx(field, "!pl-12")}
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            required
+          />
+        </div>
       </div>
       <div>
         <label className={fieldLabel} htmlFor="password">
           Password
         </label>
-        <input
-          className={field}
-          id="password"
-          name="password"
-          type="password"
-          minLength={8}
-          autoComplete={newPassword ? "new-password" : "current-password"}
-          required
-        />
-        {newPassword && <p className={hint}>At least 8 characters.</p>}
+        <div className="relative">
+          <Icon name="lock" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-3" />
+          <input
+            ref={password}
+            className={cx(field, "!px-12")}
+            id="password"
+            name="password"
+            type={show ? "text" : "password"}
+            minLength={8}
+            autoComplete={newPassword ? "new-password" : "current-password"}
+            placeholder={newPassword ? "At least 8 characters" : "Your password"}
+            required
+          />
+          <button
+            type="button"
+            onClick={() => setShow((s) => !s)}
+            aria-label={show ? "Hide password" : "Show password"}
+            aria-pressed={show}
+            className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-ink-3 hover:bg-brand-tint hover:text-brand-deep"
+          >
+            <Icon name={show ? "eye" : "eyeOff"} />
+          </button>
+        </div>
       </div>
     </>
   );
 }
 
-function Submit({ pending, idle, busy }: { pending: boolean; idle: string; busy: string }) {
+function Submit({ pending, idle, busy, wide }: { pending: boolean; idle: string; busy: string; wide?: boolean }) {
   return (
-    <button className={btn.primary} disabled={pending}>
+    <button className={cx(btn.primary, wide && "w-full !py-4 !text-[15px]")} disabled={pending}>
       {pending ? busy : idle}
     </button>
   );
 }
 
+const DEMOS = [
+  { email: "veg@twiggy.demo", label: "Vegetarian", note: "No peanut · Bengaluru", mark: "veg" as const },
+  { email: "nonveg@twiggy.demo", label: "Non-vegetarian", note: "Mumbai", mark: "nonveg" as const },
+];
+
 export function LoginForm() {
   const [state, action, pending] = useActionState(login, undefined);
+  const form = useRef<HTMLFormElement>(null);
+  const email = useRef<HTMLInputElement>(null);
+  const password = useRef<HTMLInputElement>(null);
+
+  // The demo accounts are public (see README), so one click fills them in and submits.
+  const demo = (address: string) => {
+    if (!email.current || !password.current) return;
+    email.current.value = address;
+    password.current.value = "twiggy-demo";
+    form.current?.requestSubmit();
+  };
+
   return (
-    <form action={action} className="space-y-4 p-4 sm:p-5">
-      <Credentials newPassword={false} />
-      <Message state={state} />
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-        <Submit pending={pending} idle="Log in" busy="Logging in…" />
-        <p className="text-sm text-ink-2">
-          New here?{" "}
-          <Link className={btn.link} href="/signup">
-            Create an account
-          </Link>
-        </p>
+    <form ref={form} action={action} className="animate-rise mt-7 space-y-4" style={{ animationDelay: "160ms" }}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {DEMOS.map((d) => (
+          <button
+            key={d.email}
+            type="button"
+            onClick={() => demo(d.email)}
+            disabled={pending}
+            className={cx(choice, "flex items-center gap-3 px-3.5 py-3 text-left disabled:opacity-60")}
+          >
+            <FoodMark kind={d.mark} className="!size-5" />
+            <span className="min-w-0">
+              <span className="block text-sm font-extrabold">{d.label} demo</span>
+              <span className="block truncate text-[12px] text-ink-3">{d.note}</span>
+            </span>
+          </button>
+        ))}
       </div>
+
+      <p className="flex items-center gap-3 py-1 text-[13px] text-ink-3 before:h-px before:grow before:bg-rule after:h-px after:grow after:bg-rule">
+        or continue with email
+      </p>
+
+      <Credentials newPassword={false} email={email} password={password} />
+      <Message state={state} />
+      <Submit pending={pending} idle="Log in" busy="Logging in…" wide />
+      <p className="pt-1 text-center text-sm text-ink-2">
+        Don&apos;t have an account?{" "}
+        <Link className={btn.link} href="/signup">
+          Create an account
+        </Link>
+      </p>
     </form>
   );
 }
@@ -290,22 +373,20 @@ export function LoginForm() {
 export function SignupForm() {
   const [state, action, pending] = useActionState(signup, undefined);
   return (
-    <form action={action}>
-      <Group title="Account">
+    <form action={action} className="animate-rise mt-7" style={{ animationDelay: "160ms" }}>
+      <Group title="Account" icon="user">
         <Credentials newPassword />
       </Group>
       <ProfileFields />
-      <div className="space-y-4 border-t-[1.5px] border-ink bg-ground px-4 py-4 sm:px-5">
+      <div className="space-y-4 border-t border-rule pt-6">
         <Message state={state} />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Submit pending={pending} idle="Create account" busy="Creating account…" />
-          <p className="text-sm text-ink-2">
-            Have an account?{" "}
-            <Link className={btn.link} href="/login">
-              Log in
-            </Link>
-          </p>
-        </div>
+        <Submit pending={pending} idle="Create account" busy="Creating account…" wide />
+        <p className="text-center text-sm text-ink-2">
+          Have an account?{" "}
+          <Link className={btn.link} href="/login">
+            Log in
+          </Link>
+        </p>
       </div>
     </form>
   );
@@ -316,7 +397,7 @@ export function ProfileForm({ values }: { values: ProfileValues }) {
   return (
     <form action={action}>
       <ProfileFields values={values} />
-      <div className="flex flex-wrap items-center gap-3 border-t-[1.5px] border-ink bg-ground px-4 py-4 sm:px-5">
+      <div className="flex flex-wrap items-center gap-3 border-t border-rule pt-6">
         <Submit pending={pending} idle="Save profile" busy="Saving…" />
         <Message state={state} />
       </div>
@@ -329,8 +410,8 @@ export function NewTokenForm() {
   const [copied, setCopied] = useState(false);
   return (
     <div className="space-y-4">
-      <form action={action} className="flex flex-wrap items-end gap-2.5">
-        <div className="min-w-40 grow">
+      <form action={action} className="space-y-2.5">
+        <div>
           <label className={fieldLabel} htmlFor="label">
             Token name
           </label>
@@ -339,18 +420,17 @@ export function NewTokenForm() {
         <Submit pending={pending} idle="Create token" busy="Creating…" />
       </form>
       {state?.token && (
-        <div role="status" className="animate-rise overflow-hidden rounded-ctl border-[1.5px] border-ink">
-          <p className="border-b-[1.5px] border-ink bg-sun px-3 py-2 text-sm font-bold">
-            Copy this token now. It is not shown again.
-          </p>
-          <div className="flex items-stretch bg-paper">
-            <code className="block grow break-all px-3 py-2.5 font-mono text-[13px] leading-5">{state.token}</code>
+        <div role="status" className="animate-rise overflow-hidden rounded-ctl bg-sun-tint">
+          <p className="bg-sun px-4 py-2.5 text-sm font-extrabold">Copy this token now. It is not shown again.</p>
+          <code className="block break-all px-4 pt-3 font-mono text-[13px] leading-5">{state.token}</code>
+          <div className="p-3">
             <button
               type="button"
-              className="shrink-0 border-l-[1.5px] border-ink bg-ground px-4 text-sm font-semibold hover:bg-brand-tint"
+              className={cx(btn.plain, "!px-4 !py-2.5")}
               onClick={() => navigator.clipboard.writeText(state.token!).then(() => setCopied(true))}
             >
-              {copied ? "Copied" : "Copy"}
+              <Icon name={copied ? "check" : "key"} className="size-4" />
+              {copied ? "Copied" : "Copy token"}
             </button>
           </div>
         </div>

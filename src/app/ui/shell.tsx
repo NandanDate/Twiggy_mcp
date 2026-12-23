@@ -1,91 +1,193 @@
 import Link from "next/link";
 import { logout } from "@/app/actions";
-import { btn, ButtonLink, Logo } from "@/app/ui/kit";
+import { ButtonLink, cx, Icon, type IconName, Logo, Tag } from "@/app/ui/kit";
+import { GenieScene } from "@/app/ui/scene";
 
-const navLink =
-  "rounded-ctl px-2.5 py-2 text-sm font-semibold text-ink-2 hover:bg-ground hover:text-ink sm:px-3";
+type Section = "home" | "restaurants" | "profile" | "tokens";
+type ShellUser = { name: string | null; email: string | null } | null;
 
-export function Header({ signedIn }: { signedIn: boolean }) {
+// Chat and Orders are planned screens (see PLAN.md phases 4 and 2); shown so the app's shape is clear.
+const NAV: { key: string; label: string; icon: IconName; href?: string; auth?: boolean }[] = [
+  { key: "home", label: "Overview", icon: "home", href: "/" },
+  { key: "restaurants", label: "Restaurants", icon: "store", href: "/#restaurants" },
+  { key: "chat", label: "Genie chat", icon: "chat" },
+  { key: "orders", label: "Orders", icon: "bag" },
+  { key: "profile", label: "Food rules", icon: "user", href: "/profile", auth: true },
+  { key: "tokens", label: "MCP tokens", icon: "key", href: "/profile#tokens", auth: true },
+];
+
+const initial = (u: NonNullable<ShellUser>) => (u.name || u.email || "?").trim()[0].toUpperCase();
+
+function Sidebar({ user, active }: { user: ShellUser; active: Section }) {
   return (
-    <header className="sticky top-0 z-30 border-b-[1.5px] border-ink bg-paper">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        <Logo />
-        <nav aria-label="Main" className="flex items-center gap-0.5 sm:gap-1.5">
-          <Link href="/#restaurants" className={`${navLink} hidden sm:inline-block`}>
-            Restaurants
-          </Link>
-          {signedIn ? (
+    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-rule bg-paper p-5 lg:flex">
+      <Logo />
+      <nav aria-label="Main" className="mt-8 space-y-1">
+        {NAV.filter((n) => !n.auth || user).map((n) => {
+          const on = n.key === active;
+          const inner = (
             <>
-              <Link href="/profile" className={navLink}>
-                Profile
-              </Link>
-              <form action={logout}>
-                <button className={navLink}>Log out</button>
-              </form>
+              <Icon name={n.icon} />
+              <span className="grow">{n.label}</span>
+              {!n.href && <Tag className="!px-2 !py-0.5 !text-[11px]">Soon</Tag>}
             </>
+          );
+          const cls = cx(
+            "flex items-center gap-3 rounded-ctl px-3.5 py-3 text-sm font-bold transition-colors duration-200",
+            on ? "bg-brand text-white shadow-glow" : "text-ink-2",
+            !on && n.href && "hover:bg-brand-tint hover:text-brand-deep",
+          );
+          return n.href ? (
+            <Link key={n.key} href={n.href} aria-current={on ? "page" : undefined} className={cls}>
+              {inner}
+            </Link>
           ) : (
-            <>
-              <Link href="/login" className={navLink}>
-                Log in
-              </Link>
-              <ButtonLink href="/signup" className="!px-3 !py-2">
-                Sign up
-              </ButtonLink>
-            </>
-          )}
-        </nav>
+            <span key={n.key} aria-disabled className={cx(cls, "cursor-default opacity-70")}>
+              {inner}
+            </span>
+          );
+        })}
+      </nav>
+
+      <div className="brand-surface mt-auto rounded-box p-4 text-white">
+        <p className="font-display text-[15px] font-extrabold leading-5">Order from Claude, Cursor or ChatGPT</p>
+        <p className="mt-1 text-[13px] leading-5 text-white/85">Twiggy is an MCP server. Same rules, same cart.</p>
+        <ButtonLink href={user ? "/profile#tokens" : "/signup"} variant="key" className="mt-3 !px-3.5 !py-2.5 !text-[13px]">
+          {user ? "Get a token" : "Create account"}
+        </ButtonLink>
       </div>
-    </header>
+
+      {user ? (
+        <form action={logout} className="mt-3">
+          <button className="flex w-full items-center gap-3 rounded-ctl px-3.5 py-3 text-sm font-bold text-ink-2 transition-colors hover:bg-ground hover:text-ink">
+            <Icon name="logout" />
+            Log out
+          </button>
+        </form>
+      ) : (
+        <Link href="/login" className="mt-3 flex items-center gap-3 rounded-ctl px-3.5 py-3 text-sm font-bold text-ink-2 transition-colors hover:bg-ground hover:text-ink">
+          <Icon name="user" />
+          Log in
+        </Link>
+      )}
+    </aside>
   );
 }
 
-export function Footer() {
+function MobileTabs({ user, active }: { user: ShellUser; active: Section }) {
+  const tabs: { key: string; label: string; icon: IconName; href: string }[] = [
+    { key: "home", label: "Home", icon: "home", href: "/" },
+    { key: "restaurants", label: "Restaurants", icon: "store", href: "/#restaurants" },
+    user
+      ? { key: "profile", label: "Food rules", icon: "user", href: "/profile" }
+      : { key: "login", label: "Log in", icon: "user", href: "/login" },
+  ];
   return (
-    <footer className="mt-auto border-t-[1.5px] border-ink bg-paper">
-      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-[13px] text-ink-2 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p>
-          Twiggy Genie. Built for India AI Open, Round 2. Catalogue is sample data: 120 restaurants, 3,000 dishes.
-        </p>
-        <p className="flex gap-4">
-          <a className={btn.link} href="https://github.com/NandanDate/Twiggy_mcp">
-            Source
-          </a>
-          <Link className={btn.link} href="/profile">
-            MCP tokens
-          </Link>
-        </p>
-      </div>
-    </footer>
+    <nav aria-label="Main" className="fixed inset-x-3 bottom-3 z-40 flex justify-around rounded-full border border-rule bg-paper/95 p-1.5 shadow-lift backdrop-blur lg:hidden">
+      {tabs.map((t) => (
+        <Link
+          key={t.key}
+          href={t.href}
+          aria-current={t.key === active ? "page" : undefined}
+          className={cx(
+            "flex flex-1 items-center justify-center gap-2 rounded-full px-3 py-2.5 text-[13px] font-bold",
+            t.key === active ? "bg-brand text-white" : "text-ink-2",
+          )}
+        >
+          <Icon name={t.icon} className="size-[18px]" />
+          {t.label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
-/** Page frame for app screens: header, dotted ground, titled content column, footer. */
-export function Shell({
-  title,
-  lede,
-  signedIn,
-  wide,
+/** App frame: sidebar, main column and an optional right rail (stacks under main below xl). */
+export function AppShell({
+  user,
+  active,
+  aside,
   children,
 }: {
-  title: string;
-  lede?: string;
-  signedIn: boolean;
-  wide?: boolean;
+  user: ShellUser;
+  active: Section;
+  aside?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <>
-      <Header signedIn={signedIn} />
-      <main className="ground-grid flex-1">
-        <div className={`mx-auto px-4 py-8 sm:px-6 sm:py-12 ${wide ? "max-w-6xl" : "max-w-xl"}`}>
-          <div className="mb-6 sm:mb-8">
-            <h1 className="text-[28px] font-extrabold leading-tight tracking-[-0.03em] sm:text-4xl">{title}</h1>
-            {lede && <p className="mt-2 max-w-[60ch] text-[15px] leading-6 text-ink-2">{lede}</p>}
+    <div className="flex min-h-dvh">
+      <Sidebar user={user} active={active} />
+      <div className="flex min-w-0 flex-1 flex-col xl:flex-row">
+        <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+          <div className="mb-5 flex items-center justify-between lg:hidden">
+            <Logo />
+            {user ? (
+              <Link href="/profile" aria-label="Your profile" className="grid size-10 place-items-center rounded-full bg-brand font-display font-extrabold text-white">
+                {initial(user)}
+              </Link>
+            ) : (
+              <ButtonLink href="/signup" className="!px-4 !py-2.5">
+                Sign up
+              </ButtonLink>
+            )}
           </div>
           {children}
+        </main>
+        {aside && (
+          <aside className="space-y-5 px-4 pb-28 sm:px-6 lg:px-8 xl:sticky xl:top-0 xl:h-dvh xl:w-[360px] xl:shrink-0 xl:overflow-y-auto xl:border-l xl:border-rule xl:bg-paper xl:px-5 xl:py-7">
+            {aside}
+          </aside>
+        )}
+        {!aside && <div className="h-24 lg:hidden" />}
+      </div>
+      <MobileTabs user={user} active={active} />
+    </div>
+  );
+}
+
+export function Avatar({ user }: { user: NonNullable<ShellUser> }) {
+  return (
+    <Link
+      href="/profile"
+      aria-label="Your profile"
+      className="grid size-11 shrink-0 place-items-center rounded-full bg-brand font-display text-lg font-extrabold text-white shadow-glow transition-transform hover:scale-105"
+    >
+      {initial(user)}
+    </Link>
+  );
+}
+
+const CAPTIONS = [
+  ["Order with one sentence.", "Say your budget, your hunger and what you can't eat."],
+  ["Your food rules are enforced in code.", "A dish with your allergen never reaches the cart."],
+  ["Nothing is placed without your yes.", "Every order needs a confirmation only you can give."],
+];
+
+/** Split screen for log in and sign up: form on the left, animated brand panel on the right. */
+export function AuthShell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="grid min-h-dvh bg-paper lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <div className="relative flex flex-col overflow-hidden px-5 py-7 sm:px-10 lg:px-14">
+        <div aria-hidden className="animate-drift absolute -left-24 -top-24 size-72 rounded-full bg-brand-tint blur-3xl" />
+        <div className="relative">
+          <Logo />
         </div>
-      </main>
-      <Footer />
-    </>
+        <div className="relative mx-auto my-auto w-full max-w-[440px] py-10">{children}</div>
+      </div>
+
+      <div className="hidden p-3 lg:block">
+        <div className="brand-surface sticky top-3 flex h-[calc(100dvh-1.5rem)] flex-col justify-center overflow-hidden rounded-[30px] px-10 py-12 text-white">
+          <GenieScene />
+          <div className="relative mx-auto mt-10 h-[5.5rem] w-full max-w-md text-center">
+            {CAPTIONS.map(([title, text], i) => (
+              <div key={title} className="animate-caption absolute inset-0" style={{ animationDelay: `${i * 4}s` }}>
+                <p className="font-display text-2xl font-extrabold tracking-[-0.02em]">{title}</p>
+                <p className="mt-2 text-[15px] leading-6 text-white/85">{text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

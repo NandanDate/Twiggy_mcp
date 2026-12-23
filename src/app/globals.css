@@ -1,16 +1,8 @@
 /*
-  THESIS: A food-delivery interface everyone can already use, drawn with ruled ink lines instead of
-  soft cards. Refuses the category's orange/red brand wash and photo-card grid.
-  OWN-WORLD: White panels on a cool grey ground, 1.5px ink borders, small radii, cobalt blue for
-  every action, sun yellow only for attention (the headline accent, the waiting-for-yes strip,
-  later delivery time and totals), square veg/non-veg marks.
-  Panels carry a ruled header strip. Primary controls sit on a hard ink offset that collapses on press.
-  STORY: Say what you want; see exactly what Genie checked; nothing is ordered without your yes.
-  FIRST VIEWPORT: Cobalt band, headline left, a ruled example-order panel right that plays the
-  ask / check / preview / confirm sequence. Primary action under the headline.
-  FORM: Category standard, played straight. The direction roll (seed ddd08b97) was presented and the
-  user took the standing exit, then asked for "familiar but different from all": food-app conventions in
-  its own colour and line language. Order: hero, restaurants, rules, MCP.
+  Twiggy Genie look: red and white, soft and rounded, with motion.
+  White cards on a warm off-white ground, one tomato red for brand and actions, amber only for
+  ratings and "waiting for you" moments. Large radii, soft shadows, gentle entrance and float motion.
+  Food has no photography in the dataset, so emoji plates stand in for imagery.
 */
 @import "tailwindcss";
 
@@ -19,43 +11,94 @@
   --font-display: var(--font-display), var(--font-body), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-code), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-ink: #12141d;
-  --color-ink-2: #3d4254;
-  --color-ink-3: #5f6579;
+  --color-ink: #1f1417;
+  --color-ink-2: #51444a;
+  --color-ink-3: #77686e;
   --color-paper: #ffffff;
-  --color-ground: #eef0f6;
-  --color-rule: #c9cddb;
-  --color-brand: #1f35e0;
-  --color-brand-deep: #1526a8;
-  --color-brand-tint: #e6e9ff;
-  --color-sun: #ffcb3d;
-  --color-sun-tint: #fff4cc;
+  --color-ground: #faf5f3;
+  --color-rule: #eee3df;
+  --color-brand: #e0242b;
+  --color-brand-deep: #b0141c;
+  --color-brand-tint: #ffeceb;
+  --color-sun: #ffb424;
+  --color-sun-tint: #fff3d6;
   --color-veg: #0b7a36;
-  --color-nonveg: #9c2318;
+  --color-nonveg: #a3261b;
   --color-egg: #a86a00;
   --color-danger: #b3261e;
   --color-danger-tint: #fde8e6;
   --color-ok: #0b6b33;
   --color-ok-tint: #e2f5e8;
 
-  --radius-box: 10px;
-  --radius-ctl: 7px;
-  --shadow-key: 3px 3px 0 0 var(--color-ink);
-  --shadow-key-sm: 2px 2px 0 0 var(--color-ink);
+  --radius-box: 22px;
+  --radius-ctl: 13px;
+  --shadow-soft: 0 1px 2px rgb(80 20 20 / 0.04), 0 10px 30px -12px rgb(80 20 20 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(80 20 20 / 0.05), 0 22px 44px -16px rgb(80 20 20 / 0.22);
+  --shadow-glow: 0 10px 22px -8px rgb(224 36 43 / 0.55);
 
-  --animate-rise: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-rise: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-drift: drift 16s ease-in-out infinite;
+  --animate-ping-soft: ping-soft 2s ease-out infinite;
+  --animate-caption: caption 12s ease-in-out infinite both;
 }
 
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
-    clip-path: inset(0 0 100% 0);
+    transform: translateY(14px) scale(0.98);
   }
   to {
     opacity: 1;
     transform: none;
-    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--tilt, 0deg));
+  }
+  50% {
+    transform: translateY(-12px) rotate(calc(var(--tilt, 0deg) * -1));
+  }
+}
+
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(24px, -18px) scale(1.08);
+  }
+}
+
+@keyframes ping-soft {
+  0% {
+    box-shadow: 0 0 0 0 rgb(31 20 23 / 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 9px rgb(31 20 23 / 0);
+  }
+}
+
+/* Three captions share one slot; each is visible for a third of the cycle. */
+@keyframes caption {
+  0%,
+  3% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  8%,
+  30% {
+    opacity: 1;
+    transform: none;
+  }
+  35%,
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
   }
 }
 
@@ -93,13 +136,18 @@
   }
 
   ::selection {
-    background: var(--color-sun);
-    color: var(--color-ink);
+    background: var(--color-brand);
+    color: #fff;
   }
 }
 
-/* Fine dot grid used behind the page ground: the "ruled paper" of the system. */
-.ground-grid {
-  background-image: radial-gradient(circle at 1px 1px, #d3d7e4 1px, transparent 0);
-  background-size: 22px 22px;
+/* Red brand surface used by the banner and the sign-in panel. */
+.brand-surface {
+  background:
+    radial-gradient(60% 80% at 100% 0%, rgb(255 255 255 / 0.16), transparent 60%),
+    radial-gradient(50% 70% at 0% 100%, rgb(110 8 14 / 0.55), transparent 65%),
+    linear-gradient(135deg, var(--color-brand) 0%, var(--color-brand-deep) 100%);
+}
+.brand-surface :focus-visible {
+  outline-color: #fff;
 }

@@ -7,28 +7,67 @@ const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boo
 /* ---------- Buttons ---------- */
 
 const btnBase =
-  "inline-flex items-center justify-center gap-2 rounded-ctl border-[1.5px] border-ink px-4 py-2.5 text-sm font-semibold leading-none transition-[transform,box-shadow,background-color] duration-100 disabled:cursor-not-allowed disabled:opacity-55";
-const btnKey =
-  "shadow-key hover:-translate-x-px hover:-translate-y-px hover:shadow-[4px_4px_0_0_var(--color-ink)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none disabled:translate-x-0 disabled:translate-y-0 disabled:shadow-key";
+  "inline-flex items-center justify-center gap-2 rounded-ctl px-5 py-3 text-sm font-bold leading-none transition-[transform,box-shadow,background-color,border-color] duration-200 active:translate-y-0 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0";
 
 export const btn = {
-  primary: cx(btnBase, btnKey, "bg-brand text-white hover:bg-brand-deep"),
-  /** Primary action on a cobalt field: white key on the ink offset. */
-  key: cx(btnBase, btnKey, "bg-paper text-ink hover:bg-brand-tint"),
-  plain: cx(btnBase, "bg-paper text-ink hover:bg-ground"),
-  onBrand: cx(btnBase, "border-white bg-transparent text-white hover:bg-white/15"),
-  danger: "text-sm font-semibold text-danger underline decoration-[1.5px] underline-offset-4 hover:no-underline",
-  link: "font-semibold text-brand underline decoration-[1.5px] underline-offset-4 hover:no-underline",
+  primary: cx(btnBase, "bg-brand text-white shadow-glow hover:-translate-y-0.5 hover:bg-brand-deep"),
+  /** Primary action on a red surface. */
+  key: cx(btnBase, "bg-paper text-brand-deep shadow-lift hover:-translate-y-0.5"),
+  plain: cx(btnBase, "border border-rule bg-paper text-ink hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-soft"),
+  onBrand: cx(btnBase, "border border-white/50 bg-white/10 text-white backdrop-blur hover:bg-white/20"),
+  danger: "text-sm font-bold text-danger underline-offset-4 hover:underline",
+  link: "font-bold text-brand-deep underline-offset-4 hover:underline",
 };
 
 /* ---------- Form controls ---------- */
 
 export const field =
-  "w-full rounded-ctl border-[1.5px] border-ink bg-paper px-3 py-2.5 text-[15px] text-ink placeholder:text-ink-3 focus:border-brand focus:outline-none focus:ring-[3px] focus:ring-brand-tint";
-export const fieldLabel = "mb-1.5 block text-[13px] font-semibold text-ink";
+  "w-full rounded-ctl border border-rule bg-ground/70 px-4 py-3 text-[15px] text-ink transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-ink-3 hover:border-brand/30 focus:border-brand focus:bg-paper focus:outline-none focus:ring-4 focus:ring-brand-tint";
+export const fieldLabel = "mb-1.5 block text-[13px] font-bold text-ink";
 export const hint = "mt-1.5 text-[13px] leading-5 text-ink-3";
 
-/* ---------- Panel: bordered box with an optional ruled header strip ---------- */
+/* ---------- Icons (24px stroke set) ---------- */
+
+const ICONS = {
+  home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+  store: "M4 9h16l-1-5H5L4 9Zm1 0v11h14V9M9 20v-6h6v6",
+  chat: "M4 5h16v11H9l-5 4V5Z",
+  bag: "M5 8h14l-1 13H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9a8 8 0 0 1 16 0",
+  key: "M15 7a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm-2.8 6.8-8 8m3-3 2 2",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 5 5",
+  logout: "M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 8l-4 4 4 4m-4-4h10",
+  mail: "M3 6h18v12H3V6Zm0 1 9 6 9-6",
+  lock: "M6 11h12v9H6v-9Zm2 0V8a4 4 0 0 1 8 0v3",
+  eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
+  eyeOff: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM4 4l16 16",
+  plus: "M12 5v14M5 12h14",
+  pin: "M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-14v5l3 2",
+  arrow: "M5 12h14m-5-5 5 5-5 5",
+  check: "m5 12.5 4.5 4.5L19 7.5",
+  spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z",
+} as const;
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, className }: { name: IconName; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={cx("size-5 shrink-0", className)}
+    >
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}
+
+/* ---------- Card ---------- */
 
 export function Panel({
   title,
@@ -36,22 +75,24 @@ export function Panel({
   children,
   className,
   flush,
+  id,
 }: {
   title?: ReactNode;
   aside?: ReactNode;
   children: ReactNode;
   className?: string;
   flush?: boolean;
+  id?: string;
 }) {
   return (
-    <section className={cx("overflow-hidden rounded-box border-[1.5px] border-ink bg-paper", className)}>
+    <section id={id} className={cx("scroll-mt-6 overflow-hidden rounded-box border border-rule bg-paper shadow-soft", className)}>
       {title && (
-        <header className="flex items-center justify-between gap-3 border-b-[1.5px] border-ink bg-ground px-4 py-2.5 sm:px-5">
-          <h2 className="text-[15px] font-bold tracking-[-0.01em]">{title}</h2>
-          {aside && <div className="text-[13px] text-ink-2">{aside}</div>}
+        <header className="flex items-center justify-between gap-3 px-5 pt-5 sm:px-6">
+          <h2 className="text-lg font-extrabold tracking-[-0.02em]">{title}</h2>
+          {aside && <div className="text-[13px] font-semibold text-ink-3">{aside}</div>}
         </header>
       )}
-      <div className={flush ? "" : "p-4 sm:p-5"}>{children}</div>
+      <div className={flush ? "" : "p-5 sm:p-6"}>{children}</div>
     </section>
   );
 }
@@ -68,15 +109,64 @@ export type MarkKind = keyof typeof MARKS;
 export function FoodMark({ kind, className }: { kind: MarkKind; className?: string }) {
   const m = MARKS[kind];
   return (
-    <svg
-      viewBox="0 0 16 16"
-      role="img"
-      aria-label={m.label}
-      className={cx("inline-block size-4 shrink-0", m.color, className)}
-    >
-      <rect x="1" y="1" width="14" height="14" rx="2.5" fill="#fff" stroke="currentColor" strokeWidth="1.6" />
+    <svg viewBox="0 0 16 16" role="img" aria-label={m.label} className={cx("inline-block size-4 shrink-0", m.color, className)}>
+      <rect x="1" y="1" width="14" height="14" rx="3.5" fill="#fff" stroke="currentColor" strokeWidth="1.6" />
       {m.shape}
     </svg>
+  );
+}
+
+/* ---------- Food art: the dataset has no photos, so an emoji plate stands in ---------- */
+
+const FOOD: [RegExp, string][] = [
+  [/biryani|pulao/i, "🍛"],
+  [/noodle|hakka|chow|soup/i, "🍜"],
+  [/fried rice|rice/i, "🍚"],
+  [/manchurian|chilli|schezwan|kung pao/i, "🥡"],
+  [/momo|dumpling/i, "🥟"],
+  [/roll|kathi|wrap|frankie/i, "🌯"],
+  [/prawn|shrimp/i, "🍤"],
+  [/crab/i, "🦀"],
+  [/fish/i, "🐟"],
+  [/chicken|tikka|kebab|tandoori/i, "🍗"],
+  [/egg|omelette/i, "🍳"],
+  [/salad|bowl|sprout/i, "🥗"],
+  [/smoothie|juice|lassi|shake/i, "🥤"],
+  [/brownie|cake|pastry/i, "🍰"],
+  [/ice cream|kulfi/i, "🍨"],
+  [/jamun|rasmalai|custard|kheer|halwa|payasam/i, "🍮"],
+  [/chikki/i, "🥜"],
+  [/pav|dabeli|burger/i, "🍔"],
+  [/puri|chaat|bhel|sev/i, "🥙"],
+  [/dosa|uttapam|paratha|naan|kulcha|roti/i, "🫓"],
+  [/idli|vada/i, "🥣"],
+  [/paneer|masala|makhani|dal|curry|rogan|chole|korma|sambar/i, "🍲"],
+];
+const CUISINE: Record<string, string> = {
+  "South Indian": "🫓",
+  Chinese: "🥡",
+  "Street Food": "🥙",
+  Healthy: "🥗",
+  "North Indian": "🍲",
+  Seafood: "🍤",
+  Biryani: "🍛",
+  Desserts: "🍰",
+};
+export const foodEmoji = (name: string) => FOOD.find(([re]) => re.test(name))?.[1] ?? "🍽️";
+export const cuisineEmoji = (cuisine: string) => CUISINE[cuisine] ?? "🍽️";
+
+/** Round "plate" holding a food emoji. Decorative: the name is always next to it. */
+export function Plate({ emoji, className }: { emoji: string; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        "grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-tint to-sun-tint shadow-[inset_0_-6px_12px_rgb(224_36_43/0.08)]",
+        className ?? "size-12 text-2xl",
+      )}
+    >
+      {emoji}
+    </span>
   );
 }
 
@@ -92,17 +182,17 @@ export function Tag({
   className?: string;
 }) {
   const tones = {
-    plain: "border-rule bg-paper text-ink-2",
-    sun: "border-ink bg-sun text-ink",
-    brand: "border-brand bg-brand-tint text-brand-deep",
-    ok: "border-ok bg-ok-tint text-ok",
-    danger: "border-danger bg-danger-tint text-danger",
-    ink: "border-ink bg-ink text-white",
+    plain: "bg-ground text-ink-2",
+    sun: "bg-sun-tint text-[#7a4b00]",
+    brand: "bg-brand-tint text-brand-deep",
+    ok: "bg-ok-tint text-ok",
+    danger: "bg-danger-tint text-danger",
+    ink: "bg-ink text-white",
   };
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-[5px] border-[1.5px] px-1.5 py-0.5 text-[12px] font-semibold leading-4",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-bold leading-4",
         tones[tone],
         className,
       )}
@@ -114,7 +204,7 @@ export function Tag({
 
 export function Rating({ value }: { value: number }) {
   return (
-    <Tag tone="ink" className="tabular-nums">
+    <Tag tone="sun" className="tabular-nums">
       <svg viewBox="0 0 12 12" aria-hidden className="size-3 text-sun">
         <path fill="currentColor" d="m6 .8 1.6 3.3 3.6.5-2.6 2.5.6 3.6L6 9 2.8 10.7l.6-3.6L.8 4.6l3.6-.5z" />
       </svg>
@@ -124,12 +214,12 @@ export function Rating({ value }: { value: number }) {
   );
 }
 
-/** Mark: a forked twig inside a ruled square. Wordmark set in the display face. */
+/** Mark: a forked twig in a rounded red tile. */
 export function Logo({ onBrand }: { onBrand?: boolean }) {
   return (
     <Link href="/" className="group inline-flex items-center gap-2.5" aria-label="Twiggy Genie, home">
-      <svg viewBox="0 0 32 32" aria-hidden className="size-8">
-        <rect x="1" y="1" width="30" height="30" rx="7" className={onBrand ? "fill-white" : "fill-brand"} />
+      <svg viewBox="0 0 32 32" aria-hidden className="size-9 transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
+        <rect width="32" height="32" rx="10" className={onBrand ? "fill-white" : "fill-brand"} />
         <path
           d="M16 26V14m0 0L9.5 7.5M16 14l6.5-6.5M16 19l4.5-4.5"
           fill="none"
@@ -151,17 +241,11 @@ export function Notice({ tone, children }: { tone: "error" | "ok"; children: Rea
     <p
       role={tone === "error" ? "alert" : "status"}
       className={cx(
-        "flex items-start gap-2 rounded-ctl border-[1.5px] px-3 py-2.5 text-sm font-medium",
-        tone === "error" ? "border-danger bg-danger-tint text-danger" : "border-ok bg-ok-tint text-ok",
+        "animate-rise flex items-start gap-2 rounded-ctl px-4 py-3 text-sm font-semibold",
+        tone === "error" ? "bg-danger-tint text-danger" : "bg-ok-tint text-ok",
       )}
     >
-      <svg viewBox="0 0 16 16" aria-hidden className="mt-0.5 size-4 shrink-0">
-        {tone === "error" ? (
-          <path fill="currentColor" d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm-.8 3.3h1.6v4.4H7.2V4.8Zm.8 7a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z" />
-        ) : (
-          <path fill="currentColor" d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm-1 9.2L4.3 8l1.1-1.1L7 8.5l3.6-3.6L11.700 6 7 10.7Z" />
-        )}
-      </svg>
+      <Icon name={tone === "error" ? "lock" : "check"} className="mt-0.5 size-4" />
       <span>{children}</span>
     </p>
   );

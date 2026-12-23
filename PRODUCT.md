@@ -41,7 +41,7 @@ The safety rules live in code, not in the prompt. A confirmation id from a previ
 - Name: Twiggy Genie (Twiggy is the delivery app, Genie is its agent). Fixed.
 - Colours, logo mark and typefaces are free to design (confirmed).
 - A polished result must not read as: a generic SaaS dashboard, cute or cartoon, or a dark hacker terminal (confirmed).
-- The user asked for an advanced, visibly bordered, structured interface.
+- Look (confirmed 2026-12-23, replaces the earlier bordered direction): modern red and white theme, soft rounded cards, colour and animation; split-screen sign-in with an illustrated panel; app layout with sidebar, banner, category tiles, dish cards and an order panel.
 - Standing preference (confirmed): familiar food-delivery conventions, but its own identity; not a copy of Swiggy, Zomato, Zepto, Blinkit or Uber Eats.
 
 ## Evidence on Hand
