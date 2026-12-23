@@ -16,7 +16,7 @@ Built for India AI Open, Round 2 (AI Engineer, Build). The full phase-wise plan 
 
 https://twiggy-genie-flame-three.vercel.app
 
-Hosted on Vercel, database on Neon. Works without login in an incognito window. It currently shows the scaffold page; app screens arrive with Phase 1 onwards.
+Hosted on Vercel, database on Neon. Every push to the default branch `uat` deploys to production. Works without login in an incognito window. It currently shows the scaffold page; app screens arrive with Phase 1 onwards.
 
 ## Feature status
 
