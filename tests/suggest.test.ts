@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mealTime, moment, suggestions } from "@/lib/genie/suggest";
+import { replyLanguage } from "@/lib/genie/suggest";
 
 const at = (istHour: number) => new Date(Date.UTC(2026, 0, 5, istHour - 5, -30)); // IST is UTC+5:30
 
@@ -28,5 +29,23 @@ describe("time and weather suggestions", () => {
   it("describes the moment", () => {
     expect(moment("Mumbai", at(20), { temp: 24, raining: true })).toBe("Rainy dinner in Mumbai, 24°C");
     expect(moment("Delhi", at(8), null)).toBe("Breakfast in Delhi");
+  });
+});
+
+describe("reply language", () => {
+  it("stays English for English requests with Indian food words", () => {
+    for (const m of ["jain food, gluten free", "a dessert under 150", "chicken biryani for two", "order 10 paneer biryanis for the office", "make it two", "I want prawn curry"]) {
+      expect(replyLanguage([m]), m).toBe("English");
+    }
+  });
+  it("picks Hinglish and Hindi from the user's own words", () => {
+    for (const m of ["kuch teekha mangwa do 300 ke andar, peanut nahi chahiye", "do chicken biryani order kar do", "kuch accha sa khila do yaar", "mujhe prawn curry chahiye", "jain khana chahiye, halka sa lunch"]) {
+      expect(replyLanguage([m]), m).toBe("Hinglish");
+    }
+    expect(replyLanguage(["मुझे डोसा चाहिए"])).toBe("Hindi");
+  });
+  it("a short yes keeps the language; a new full sentence changes it", () => {
+    expect(replyLanguage(["mujhe dosa chahiye", "yes"])).toBe("Hinglish");
+    expect(replyLanguage(["mujhe dosa chahiye", "actually make it two plates please"])).toBe("English");
   });
 });

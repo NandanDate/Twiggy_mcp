@@ -61,3 +61,23 @@ export function suggestions(now: Date, weather: Weather | null, diet: string): I
           : [];
   return [...sky, ...meal.veg, ...(diet === "nonveg" ? [meal.nonveg] : [])].slice(0, 4);
 }
+
+/* ---------- Reply language ---------- */
+
+export type ReplyLanguage = "English" | "Hinglish" | "Hindi";
+// Words that mark Hindi written in Latin letters and do not occur in ordinary English food requests.
+const HINGLISH = /\b(chahiye|chahie|mujhe|mujhko|kuch|mangwa|mangao|khila|khilao|khana|kar do|kar de|kardo|karo|accha|achha|teekha|tikha|nahi|nahin|hai|hain|yaar|bhai|kya|jaldi|andar|wala|bhej|dedo|de do|liye)\b/i;
+const languageOf = (text: string): ReplyLanguage => (/[\u0900-\u097F]/.test(text) ? "Hindi" : HINGLISH.test(text) ? "Hinglish" : "English");
+
+/**
+ * The language Genie must reply in, decided in code because a prompt rule alone drifted both ways.
+ * The user's latest real sentence decides; a short "yes" or "ok" keeps the language of the one before it.
+ * ponytail: a word list, not language detection. Extend the list when a Hinglish message is missed.
+ */
+export function replyLanguage(userMessages: readonly string[]): ReplyLanguage {
+  for (let i = userMessages.length - 1; i >= 0; i--) {
+    const lang = languageOf(userMessages[i]);
+    if (lang !== "English" || userMessages[i].trim().split(/\s+/).length > 3 || i === 0) return lang;
+  }
+  return "English";
+}

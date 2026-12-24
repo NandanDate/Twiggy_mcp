@@ -213,7 +213,7 @@ REST accepts the session cookie or the bearer token; `/mcp` accepts bearer only.
 - [x] `README.md`: live URL, setup, `.env.example` reference, test logins and eval-token curl, MCP client config snippet, feature status table (M1–M6, G1–G3, each bonus: done / partial / not done), eval results table, AI usage log, known limits. Done, except the final eval table.
 - [x] `ARCHITECTURE.md`: diagram, data model, trade-offs, why the confirmation id lives in code, ask-versus-act policy, guardrail layers, one eval failure and the fix.
 - [x] GitHub Actions: typecheck + unit tests.
-- [ ] Final deploy, seed, smoke test and eval run against the live URL.
+- [ ] Final deploy, seed, smoke test and eval run against the live URL. (Smoke test on live: done. Final eval was run against a local build, 39 of 40; the live site runs on free model tiers that cannot fit a full run.)
 
 ## 10. Five-day schedule (real commits every day)
 

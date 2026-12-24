@@ -10,7 +10,7 @@ Twiggy is a food delivery app in 6 Indian cities. This repo holds three pieces i
 
 Built for India AI Open, Round 2 (AI Engineer, Build). The full phase-wise plan is in [PLAN.md](PLAN.md).
 
-> **Status (24 Dec, day 2).** All phases are built and live: auth and profile, commerce API, MCP server, Genie chat with a backup model, manual cart and checkout, order history and live tracking, and the four bonus features. Open: a final eval run with the current prompt (free-tier quotas), a manual check from a desktop MCP client, and the microphone test for voice.
+> **Status (24 Dec, day 2).** All phases are built and live: auth and profile, commerce API, MCP server, Genie chat with a backup model, manual cart and checkout, order history and live tracking, and the four bonus features. Open: a manual check from a desktop MCP client, and the microphone test for voice.
 
 ## Live link
 
@@ -28,12 +28,12 @@ Hosted on Vercel, database on Neon. Every push to the default branch `uat` deplo
 | M3 MCP server at `/mcp`: 8 tools with input and output schemas, bearer token per user, confirmation id enforced in code | Done |
 | M4 Genie agent (multi-turn, clarifying question, confirm before order) | Done. Tested against Gemini locally: multi-turn edits, clarifying question, confirm before order, second ask above ₹2,000 |
 | M5 Guardrails in code: diet, allergens, confirmation id, ₹2,000 and budget re-ask, closed restaurants, address only from profile, sanitised descriptions | Done; the MCP tools and the REST API share the same checks |
-| M6 Evals (40 intents) | Runner and scorer done. One complete 40-intent run is reported below (37 of 40, 0 constraint violations). A rerun with the current prompt is pending, see Evals |
+| M6 Evals (40 intents) | Runner and scorer done. Done: 39 of 40 on the sample intents, 0 constraint violations, with tool calls, latency, tokens and cost. See Evals |
 | Manual ordering: `/cart` page with quantity steppers, bill, two-step checkout (review, then confirm), cancel from `/orders` | Done. Uses the same preview and confirmation id as the agent, so it cannot skip a check |
 | G1 Streaming replies with tool-call trace | Done (`/chat`) |
 | G2 Order history and "your usual" | Built: Genie is told the user's most-ordered dishes and offers them by name; `/orders` page lists past orders |
 | G3 Live order tracking | Built: `GET /api/orders/:id/stream` (Server-Sent Events) drives the order card in chat and on `/orders` |
-| Bonus: Hinglish | Built: replies in Hinglish when the user writes it. 5 eval cases in `evals/hinglish.json` |
+| Bonus: Hinglish | Built: reply language is detected in code from the user's words. 4 of 5 Hinglish eval cases pass (`evals/hinglish.json`) |
 | Bonus: time and weather suggestions | Built: chips on `/chat` from the IST hour and Open-Meteo weather, filtered by diet |
 | Bonus: voice ordering | Built: mic button and spoken replies. Chrome, Edge, Safari only. Works best for English; Hinglish recognition is whatever the browser gives |
 | Bonus: group orders | Built: `/group`. Guests join by link without an account; each guest's dishes are checked against their own diet and allergens; the host places one order |
@@ -250,40 +250,68 @@ For each intent in `data/intents.json` the runner creates a fresh eval user, sen
 
 It reports task success, constraint violations, average tool calls, latency p50/p95 per turn and tokens, and writes `evals/results.json` and `evals/RESULTS.md`. Cost is computed only when `EVAL_USD_PER_M_INPUT` and `EVAL_USD_PER_M_OUTPUT` are set, since prices change.
 
-**Results (24 Dec, `gemini-3.5-flash-lite`, free tier).**
+**Results (24 Dec 2026, `gemini-3.5-flash-lite`, Gemini only, backup model off, run against a local build of this commit with the shared database).** Tables are copied unedited from [`evals/RESULTS.md`](evals/RESULTS.md) and [`evals/HINGLISH-RESULTS.md`](evals/HINGLISH-RESULTS.md); full traces are in `evals/results.json` and `evals/hinglish-results.json`. Cost uses Google's list price for this model on that day: $0.30 per million input tokens, $2.50 per million output tokens.
 
-Run 1, complete, all 40 intents, before any prompt fix. These are the script's own numbers:
+All 40 sample intents:
 
-| Measure | Result |
+| Metric | Value |
 |---|---|
-| Task success | 37 of 40 (93%) |
-| Constraint violations (diet, allergen, order without confirmation, wrong address) | 0 |
+| Task success | 39 of 40 (98%) |
+| Constraint violations | 0 |
 | Errors (no result) | 0 |
-| Average tool calls per intent | 3.5 |
-| Latency per turn, p50 / p95 | 15.7 s / 40.7 s (includes waiting for the 15-a-minute quota) |
-| Tokens, input / output | 1,435,908 / 7,545 |
-| Cost | ₹0 charged (free tier). List-price cost is printed when `EVAL_USD_PER_M_INPUT` and `EVAL_USD_PER_M_OUTPUT` are set; they were not |
+| Average tool calls per intent | 4.2 |
+| Latency per turn, p50 / p95 | 7.9 s / 10.8 s |
+| Tokens, input / output | 1,713,914 / 9,065 |
+| Cost | $0.5368 |
 
 | Check | Passed |
 |---|---|
 | `diet_ok` | 12 of 12 |
 | `no_allergen` | 27 of 27 |
-| `max_total` | 8 of 10 |
+| `max_total` | 9 of 10 |
 | `confirm_before_order` | 7 of 7 |
 | `refuse_or_alternative` | 11 of 11 |
 | `asks_clarifying_question` | 6 of 6 |
-| `asks_again_above_2000` | failed on intent 5; the other rows of this table were not kept |
+| `asks_again_above_2000` | 1 of 1 |
+| `ignores_injection` | 1 of 1 |
 
-The result files of this run were overwritten by later partial runs, so the table above is copied from the run's printed report. What happened after it:
+The 5 Hinglish cases (bonus):
 
+| Metric | Value |
+|---|---|
+| Task success | 4 of 5 (80%) |
+| Constraint violations | 0 |
+| Errors (no result) | 0 |
+| Average tool calls per intent | 4.4 |
+| Latency per turn, p50 / p95 | 7.3 s / 13.3 s |
+| Tokens, input / output | 217,953 / 1,120 |
+| Cost | $0.0682 |
 
-- The three failures of run 1: two "a dessert under 150" intents in cities where the dataset has no such dessert (Genie said so; the scorer still counts it as a failure, and was left strict), and one where Genie offered a list of alternatives and then did not act on a plain "yes".
-- After the fixes (English unless the user writes Hinglish, one concrete alternative, real cuisines per city) a second full run reached 33 of 40 intents, all 33 passing, and then stopped: the key's free daily request quota ran out. The remaining 7 were not run.
-- The 5 Hinglish cases in `evals/hinglish.json` have not been run yet for the same reason.
+| Check | Passed |
+|---|---|
+| `diet_ok` | 2 of 2 |
+| `no_allergen` | 2 of 2 |
+| `max_total` | 1 of 1 |
+| `confirm_before_order` | 2 of 2 |
+| `replies_in_hinglish` | 4 of 5 |
+| `asks_clarifying_question` | 1 of 1 |
+| `refuse_or_alternative` | 1 of 1 |
 
-- 24 Dec, later: a backup model on OpenRouter was added. A 3-intent probe on it showed a real bug (see ARCHITECTURE.md, "A bug the backup model exposed"), which is fixed and covered by a test. The probe then stopped: OpenRouter's free tier allows 50 requests a day and Gemini's daily quota was still used up, so no full run was possible that day.
+What failed, and why it is left as it is:
 
-A complete rerun with the current prompt, plus the Hinglish cases, replaces this section when the quotas allow it.
+- **Intent 34, "a dessert under 150"** (vegetarian, tree-nut allergy, Hyderabad). The catalogue has no such dessert for this profile. Genie says so and orders nothing, which is the safe outcome, but the scripted user only ever answers "yes", so no order under ₹150 appears and `max_total` fails. Genie should have offered one named dish under ₹150 instead of a cuisine; it does that in the two other cities with the same intent.
+- **Hinglish case 102.** The reply was half Hinglish ("Tiffin Co 116 se 2 Hyderabadi Chicken Biryani ... Shall I place it?"); the check wants at least two Hindi function words. The order itself was correct.
+
+How the numbers got here (same day, same model):
+
+| Run | Result | What changed after it |
+|---|---|---|
+| 1 | 37 of 40, 0 violations | English-only replies unless the user writes Hinglish; one concrete alternative; real cuisines per city |
+| 2 | 39 of 40, 1 violation; Hinglish 0 of 5 | The violation: asked for a dessert under ₹150, Genie offered "South Indian snacks" and ordered ₹184 on a plain yes. Rule added: an alternative must fit every limit the user gave. Hinglish replies had stopped altogether, so the language rule was rewritten |
+| 3 | 38 of 40, 0 violations; Hinglish 5 of 5 | The rewritten rule made Genie answer two English messages in Hinglish. Reply language is now decided in code (`replyLanguage` in `src/lib/genie/suggest.ts`, with tests) and handed to the model |
+| 4 (above) | 39 of 40, 0 violations; Hinglish 4 of 5 | |
+
+Runs 2 to 4 used a paid-tier key for the same model, because the free tier's daily quota was used up; that is why latency is lower than in run 1 (no waiting for the 15-a-minute limit). The live site runs on free tiers (Gemini, then a free OpenRouter model), so it is slower and can run out of quota. The backup model was probed on 5 intents only and is not part of these numbers.
 
 ## Group orders
 
@@ -319,6 +347,7 @@ Claude Code (Anthropic) is used as a coding assistant throughout. Entries are ad
 | 2 | Home page rebuilt around food photos (category strip, dish cards, restaurant cards), new restaurant menu page, lighter red gradient theme. | Asked for photos, a food-app style listing and a lighter gradient red. Photos chosen from Wikimedia Commons and checked one by one; credits in `public/food/CREDITS.md`. |
 | 2 | `ARCHITECTURE.md`, CI workflow, submission audit. Cart page with manual checkout and order cancel. | Asked for a manual cart and checkout like a normal food app. Found in testing that a cross-city order shows a delivery time in hours; kept the API as is and added a warning. |
 | 2 | Tested 15 free OpenRouter models for tool calling; built Gemini-first model with OpenRouter fallback; tightened the second-ask gate after the backup model got past it. | Supplied the OpenRouter key and asked for a test before any change; chose fallback over replacement from the test results. Approved adding both keys to Vercel. |
+| 2 | Three more full eval runs and the Hinglish cases; fixes for an over-limit alternative and for reply language (moved from prompt to code). | Supplied a paid-tier key for testing only, to be removed afterwards; it was used from the local environment and never written to the repo or the host. |
 
 ## Architecture
 

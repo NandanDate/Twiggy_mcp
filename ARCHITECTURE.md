@@ -127,7 +127,7 @@ The prompt also carries the user's profile, current cart, most-ordered dishes, l
 
 ## One eval failure and the fix
 
-First full run: 37 of 40, 0 constraint violations. Two of the three failures were "a dessert under ₹150" in cities where the catalogue has no such dessert for that profile. Genie correctly said so, then listed several options. The eval's scripted user replied "Yes, go ahead and place the order", and Genie had no single dish that "yes" could refer to, so it asked again and the turn budget ran out.
+First full run: 37 of 40, 0 constraint violations (final run: 39 of 40, see README). Two of the three failures were "a dessert under ₹150" in cities where the catalogue has no such dessert for that profile. Genie correctly said so, then listed several options. The eval's scripted user replied "Yes, go ahead and place the order", and Genie had no single dish that "yes" could refer to, so it asked again and the turn budget ran out.
 
 The fix was a policy change, not a wording tweak: when a request cannot be met, offer exactly one alternative, and treat a following "yes" as choosing it. In the same pass the prompt got the real cuisine list per city (Genie had offered "Italian", which no city has) and a stricter language rule (it had answered an English message in Hindi).
 
@@ -136,6 +136,10 @@ A second kind of failure was in the scorer, not the agent: it marked a correct s
 ### A bug the backup model exposed
 
 The second-ask gate first decided "was the user already asked?" by looking for the text `ACK_REQUIRED` anywhere in the conversation. With Gemini that held. The backup model (Nemotron on OpenRouter) wrote the code name in its own reply, the gate took that as the user having been asked, and an order of ₹2,280 went through on the first yes. The commerce layer was not wrong: Genie had passed the acknowledgement. The gate now counts only a real `place_order` tool result with that code, and the test feeds it a reply that names the code. Lesson: a guard that reads model-written text is not a guard.
+
+### Reply language: a prompt rule that drifted both ways
+
+Hinglish is a bonus feature, and it broke twice in one day. First Genie answered an English message in Hindi, so the prompt said "reply in English unless the user writes Hinglish". Then it stopped answering in Hinglish at all (0 of 5 cases). A stronger Hinglish rule with example words fixed those five and made Genie answer "jain food, gluten free" in Hinglish. The decision is now made in code: `replyLanguage` looks at the user's own words (a word list for Hinglish, the Devanagari range for Hindi; a short "yes" keeps the previous language) and the prompt is told the language for this turn. It has unit tests, which a prompt sentence cannot have.
 
 Numbers and their limits are in the README, Evals section.
 
@@ -174,4 +178,4 @@ Numbers and their limits are in the README, Evals section.
 | `src/lib/auth/` | Passwords, sessions, bearer tokens |
 | `scripts/mcp-smoke.ts` | 31 end-to-end checks over a real `/mcp`, including the traps |
 | `scripts/eval.ts`, `scripts/eval-score.ts` | Eval runner and scorer |
-| `tests/` | 97 tests |
+| `tests/` | 102 tests |

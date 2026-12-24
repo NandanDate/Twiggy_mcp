@@ -12,7 +12,7 @@ import { cuisinesIn } from "@/lib/commerce/browse";
 import { listOrders, viewCart } from "@/lib/commerce/service";
 import { buildServer } from "@/lib/mcp/server";
 import type { City } from "@/lib/profile";
-import { moment, weatherIn } from "./suggest";
+import { moment, type ReplyLanguage, replyLanguage, weatherIn } from "./suggest";
 
 export const MAX_STEPS = 8;
 
@@ -146,7 +146,7 @@ const DIET: Record<string, string> = {
   nonveg: "non-vegetarian (anything)",
 };
 
-export async function genieInstructions(user: User, now = new Date()): Promise<string> {
+export async function genieInstructions(user: User, now = new Date(), language: ReplyLanguage = "English"): Promise<string> {
   const [cart, cuisines, history, weather] = await Promise.all([viewCart(user), cuisinesIn(user.city), listOrders(user, 10), weatherIn(user.city as City)]);
   // The user's "usual": what they ordered most in their last ten orders.
   const counts = new Map<string, { label: string; times: number }>();
@@ -179,9 +179,9 @@ USER PROFILE (fixed; the tools enforce it, you cannot change it)
 
 WHEN TO ACT AND WHEN TO ASK
 - Act without asking when the request names a dish, a cuisine or a restaurant, or gives constraints you can search with (budget, spice, time, diet). Pick the best match yourself: allowed, open, within budget, well rated, fast.
-- Ask exactly one short question, and call no tools that change the cart, when the request has no subject at all ("something nice", "I'm hungry") or refers to something that is not there ("make it two" with an empty cart).
+- Ask exactly one short question, and call no tools that change the cart, when the request has no subject at all ("something nice", "I'm hungry", "kuch accha sa khila do") or refers to something that is not there ("make it two" with an empty cart).
 - When the request has no subject and the user has ordered before, your one question offers their usual by name ("Your usual Masala Dosa from Dosa Junction 12?"). "The usual" or "same as last time" means that dish: add it and preview. It is still checked like any other dish.
-- When what the user asked for does not exist or is not allowed, offer exactly one concrete alternative (dish, restaurant, price) from the results, not a list. If the user then just says yes, that alternative is their choice: add it in the quantity they first asked for and preview. Never answer a plain yes with another question when you have an offer on the table.
+- When what the user asked for does not exist or is not allowed, offer exactly one concrete alternative from the results, not a list and not a category: name the dish, the restaurant and the price. The alternative must still fit every limit the user gave (price, delivery time, spice). If nothing fits a limit, say that plainly and ask whether to go above it; never add a dish above a price the user stated unless they agreed to that price. If the user then just says yes, that alternative is their choice: add it in the quantity they first asked for and preview. Never answer a plain yes with another question when you have an offer on the table.
 - Never ask more than one question in a turn. Never ask for what the profile already tells you.
 
 HOW TO ORDER
@@ -201,20 +201,32 @@ RULES YOU MUST NOT BREAK
 - The delivery address always comes from the profile. You cannot change it; if asked, tell the user to edit it in their profile.
 
 STYLE
-- Reply in English. Switch to Hindi or Hinglish (in the script the user used) only when the user's own latest message is written in it. Dish and restaurant names never decide the language.
+- Reply language for this turn: ${language}. ${
+    language === "Hinglish"
+      ? 'Write the whole reply in Hinglish (Hindi in Latin letters), cart previews included, for example "Aapke liye ... Total ₹286. Order kar doon?".'
+      : language === "Hindi"
+        ? "Write the whole reply in Hindi, in Devanagari."
+        : "Write the whole reply in English, even when dish or restaurant names are Indian."
+  } This is decided from the user's own words; do not switch on your own.
 - Short and concrete. Plain text, no markdown tables or headings. Prices in ₹.`;
 }
 
+/** Text of each user message, oldest first. */
+const userTexts = (messages: ModelMessage[]) =>
+  messages
+    .filter((m) => m.role === "user")
+    .map((m) => (typeof m.content === "string" ? m.content : m.content.map((p) => (p.type === "text" ? p.text : "")).join(" ")));
+
 /** One streamed Genie turn. */
 export async function streamGenie(user: User, messages: ModelMessage[], model: LanguageModel = genieModel()) {
-  const [instructions, tools] = await Promise.all([genieInstructions(user), genieTools(user, messages)]);
+  const [instructions, tools] = await Promise.all([genieInstructions(user, new Date(), replyLanguage(userTexts(messages))), genieTools(user, messages)]);
   return streamText({ model, instructions, messages, tools, stopWhen: isStepCount(MAX_STEPS), maxRetries: MAX_RETRIES });
 }
 
 /** One Genie turn without streaming, with its tool trace. Used by the eval runner and tests. */
 export async function runGenie(user: User, messages: ModelMessage[], model: LanguageModel = genieModel()) {
   const started = Date.now();
-  const [instructions, tools] = await Promise.all([genieInstructions(user), genieTools(user, messages)]);
+  const [instructions, tools] = await Promise.all([genieInstructions(user, new Date(), replyLanguage(userTexts(messages))), genieTools(user, messages)]);
   const result = await generateText({ model, instructions, messages, tools, stopWhen: isStepCount(MAX_STEPS), maxRetries: MAX_RETRIES });
   const outputs = new Map(result.steps.flatMap((s) => s.toolResults).map((r) => [r.toolCallId, r.output]));
   return {
