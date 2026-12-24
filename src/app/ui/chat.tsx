@@ -189,6 +189,14 @@ export function OrderCard({ initial, detailed }: { initial: Json; detailed?: boo
   }, [done, initial.id]);
 
   const at = STAGES.indexOf(order.status);
+  const [cancelError, setCancelError] = useState("");
+  // The server decides: cancelling is allowed only while the order is placed or accepted.
+  const cancel = async () => {
+    const res = await fetch(`/api/orders/${initial.id}/cancel`, { method: "POST" });
+    const body = await res.json();
+    if (res.ok) setOrder(body);
+    else setCancelError(body.message ?? body.error?.message ?? "This order can no longer be cancelled.");
+  };
   return (
     <div className="animate-rise rounded-box border border-rule bg-paper p-5 shadow-lift">
       <div className="flex items-center justify-between gap-3">
@@ -211,6 +219,12 @@ export function OrderCard({ initial, detailed }: { initial: Json; detailed?: boo
       {detailed && (
         <p className="mt-4 text-sm text-ink-2">{order.items.map((i: Json) => `${i.quantity} × ${i.name}`).join(", ")}</p>
       )}
+      {detailed && (order.status === "PLACED" || order.status === "ACCEPTED") && (
+        <button onClick={cancel} className="mt-3 rounded-xl border border-rule px-3.5 py-2 text-[13px] font-bold text-danger transition-colors hover:bg-danger-tint">
+          Cancel order
+        </button>
+      )}
+      {cancelError && <p role="alert" className="mt-2 text-[13px] font-semibold text-danger">{cancelError}</p>}
       <p className="mt-3 flex items-center gap-2 font-mono text-[11px] text-ink-3">
         Order {String(order.id).slice(0, 8)}
         {!done && (

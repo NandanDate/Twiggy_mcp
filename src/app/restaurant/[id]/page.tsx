@@ -62,6 +62,11 @@ export default async function RestaurantPage({ params }: { params: Promise<{ id:
         {!r.isOpen && (
           <p className="mt-4 rounded-2xl bg-danger-tint px-4 py-3 text-sm font-semibold text-danger">This restaurant is closed, so nothing here can be added to a cart right now.</p>
         )}
+        {user && user.city !== r.city && (
+          <p className="mt-4 rounded-2xl bg-sun-tint px-4 py-3 text-sm font-semibold text-[#7a4b00]">
+            This restaurant is in {r.city} and your address is in {user.city}. You can still order, but delivery would take hours.
+          </p>
+        )}
         {!user && (
           <p className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-brand-tint px-4 py-3 text-sm font-semibold">
             Log in to add dishes. Your diet and allergies are checked on every add.

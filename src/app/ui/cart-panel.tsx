@@ -1,5 +1,5 @@
 import { CartButton } from "@/app/ui/cart";
-import { Panel, Photo, Plate } from "@/app/ui/kit";
+import { ButtonLink, Icon, Panel, Photo, Plate } from "@/app/ui/kit";
 import type { viewCart } from "@/lib/commerce/service";
 
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
@@ -43,9 +43,10 @@ export function CartPanel({ cart }: { cart: Awaited<ReturnType<typeof viewCart>>
                     <dd className="font-display text-xl font-extrabold tabular-nums">{rupees(cart.total)}</dd>
                   </div>
                 </dl>
-                <p className="mt-3 text-[12px] leading-4 text-ink-3">
-                  Ask Genie to preview and place it. Nothing is ordered without your yes.
-                </p>
+                <ButtonLink href="/cart" className="mt-4 w-full">
+                  View cart and checkout <Icon name="arrow" className="size-4" />
+                </ButtonLink>
+                <p className="mt-2.5 text-center text-[12px] leading-4 text-ink-3">Or ask Genie to place it. Nothing is ordered without your yes.</p>
               </>
             ) : (
               <div className="flex flex-col items-center rounded-2xl bg-ground px-4 py-7 text-center">

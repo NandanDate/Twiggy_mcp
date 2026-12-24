@@ -1,20 +1,36 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { logout } from "@/app/actions";
 import { ButtonLink, cx, Icon, type IconName, Logo, Tag } from "@/app/ui/kit";
 import { GenieScene } from "@/app/ui/scene";
+import { sessionUser } from "@/lib/auth/users";
+import { viewCart } from "@/lib/commerce/service";
 
-type Section = "home" | "restaurants" | "chat" | "orders" | "group" | "profile" | "tokens";
+type Section = "home" | "restaurants" | "chat" | "cart" | "orders" | "group" | "profile" | "tokens";
 type ShellUser = { name: string | null; email: string | null } | null;
 
 const NAV: { key: string; label: string; icon: IconName; href?: string; auth?: boolean }[] = [
   { key: "home", label: "Overview", icon: "home", href: "/" },
   { key: "restaurants", label: "Restaurants", icon: "store", href: "/#restaurants" },
   { key: "chat", label: "Genie chat", icon: "chat", href: "/chat" },
+  { key: "cart", label: "Cart", icon: "cart", href: "/cart", auth: true },
   { key: "orders", label: "Orders", icon: "bag", href: "/orders" },
   { key: "group", label: "Group order", icon: "plus", href: "/group" },
   { key: "profile", label: "Food rules", icon: "user", href: "/profile", auth: true },
   { key: "tokens", label: "MCP tokens", icon: "key", href: "/profile#tokens", auth: true },
 ];
+
+/** Number of items in the signed-in user's cart, shown on the Cart tab. Streams in; shows nothing for an empty cart. */
+async function CartCount({ className }: { className?: string }) {
+  const user = await sessionUser();
+  const count = user ? (await viewCart(user)).item_count : 0;
+  if (!count) return null;
+  return (
+    <span aria-label={`${count} items in cart`} className={cx("grid min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-extrabold tabular-nums leading-5", className)}>
+      {count}
+    </span>
+  );
+}
 
 const initial = (u: NonNullable<ShellUser>) => (u.name || u.email || "?").trim()[0].toUpperCase();
 
@@ -29,6 +45,11 @@ function Sidebar({ user, active }: { user: ShellUser; active: Section }) {
             <>
               <Icon name={n.icon} />
               <span className="grow">{n.label}</span>
+              {n.key === "cart" && (
+                <Suspense>
+                  <CartCount className={on ? "bg-white text-brand-deep" : "bg-brand text-white"} />
+                </Suspense>
+              )}
               {!n.href && <Tag className="!px-2 !py-0.5 !text-[11px]">Soon</Tag>}
             </>
           );
@@ -78,8 +99,9 @@ function MobileTabs({ user, active }: { user: ShellUser; active: Section }) {
   const tabs: { key: string; label: string; icon: IconName; href: string }[] = [
     { key: "home", label: "Home", icon: "home", href: "/" },
     { key: "chat", label: "Genie", icon: "chat", href: "/chat" },
+    ...(user ? [{ key: "cart", label: "Cart", icon: "cart" as const, href: "/cart" }] : []),
     user
-      ? { key: "profile", label: "Food rules", icon: "user", href: "/profile" }
+      ? { key: "profile", label: "Rules", icon: "user", href: "/profile" }
       : { key: "login", label: "Log in", icon: "user", href: "/login" },
   ];
   return (
@@ -90,12 +112,17 @@ function MobileTabs({ user, active }: { user: ShellUser; active: Section }) {
           href={t.href}
           aria-current={t.key === active ? "page" : undefined}
           className={cx(
-            "flex flex-1 items-center justify-center gap-2 rounded-full px-3 py-2.5 text-[13px] font-bold",
+            "flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2.5 text-[13px] font-bold",
             t.key === active ? "bg-brand text-white" : "text-ink-2",
           )}
         >
           <Icon name={t.icon} className="size-[18px]" />
           {t.label}
+          {t.key === "cart" && (
+            <Suspense>
+              <CartCount className={t.key === active ? "bg-white text-brand-deep" : "bg-brand text-white"} />
+            </Suspense>
+          )}
         </Link>
       ))}
     </nav>

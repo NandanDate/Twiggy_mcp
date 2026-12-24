@@ -29,6 +29,7 @@ Hosted on Vercel, database on Neon. Every push to the default branch `uat` deplo
 | M4 Genie agent (multi-turn, clarifying question, confirm before order) | Done. Tested against Gemini locally: multi-turn edits, clarifying question, confirm before order, second ask above ₹2,000 |
 | M5 Guardrails in code: diet, allergens, confirmation id, ₹2,000 and budget re-ask, closed restaurants, address only from profile, sanitised descriptions | Done; the MCP tools and the REST API share the same checks |
 | M6 Evals (40 intents) | Runner and scorer done. Partial results only, see Evals |
+| Manual ordering: `/cart` page with quantity steppers, bill, two-step checkout (review, then confirm), cancel from `/orders` | Done. Uses the same preview and confirmation id as the agent, so it cannot skip a check |
 | G1 Streaming replies with tool-call trace | Done (`/chat`) |
 | G2 Order history and "your usual" | Built: Genie is told the user's most-ordered dishes and offers them by name; `/orders` page lists past orders |
 | G3 Live order tracking | Built: `GET /api/orders/:id/stream` (Server-Sent Events) drives the order card in chat and on `/orders` |
@@ -287,6 +288,7 @@ Claude Code (Anthropic) is used as a coding assistant throughout. Entries are ad
 | 1 | Phases 4 and 5: Genie agent (prompt, MCP client, two code gates), `/api/chat`, chat screen with tool trace and preview card, eval runner and scorer, tests. | Written before a Gemini key was available: gates tested with a scripted mock model, scorer with synthetic conversations. Prompt and scorer rules still need a real run. |
 | 2 | First runs against Gemini; prompt fixes from eval failures (language, alternatives, cuisines); request pacing for the free-tier quota. Phase 6: order history in Genie, live tracking over SSE, Orders page. Phase 7: Hinglish evals, time and weather suggestions, voice, group orders. | Supplied the Gemini key. Eval failures read one by one: two are intents with no matching dish in the dataset and were left as failures; one was a scorer bug and was fixed with a test. |
 | 2 | Home page rebuilt around food photos (category strip, dish cards, restaurant cards), new restaurant menu page, lighter red gradient theme. | Asked for photos, a food-app style listing and a lighter gradient red. Photos chosen from Wikimedia Commons and checked one by one; credits in `public/food/CREDITS.md`. |
+| 2 | `ARCHITECTURE.md`, CI workflow, submission audit. Cart page with manual checkout and order cancel. | Asked for a manual cart and checkout like a normal food app. Found in testing that a cross-city order shows a delivery time in hours; kept the API as is and added a warning. |
 
 ## Architecture
 

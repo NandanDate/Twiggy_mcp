@@ -126,3 +126,41 @@ export async function cartEdit(_prev: FormState, form: FormData): Promise<FormSt
   revalidatePath("/", "layout");
   return undefined;
 }
+
+export type CheckoutState =
+  | {
+      error?: string;
+      preview?: { confirmation_id: string; total: number; address: string; eta_minutes: number | null; requires_ack: string[] };
+    }
+  | undefined;
+
+/**
+ * Manual checkout from the cart page, two steps like the agent's: without a confirmation id it previews;
+ * with one it places. The same service checks apply, so this path cannot skip the confirmation or the ₹2,000 re-ask.
+ */
+export async function checkout(_prev: CheckoutState, form: FormData): Promise<CheckoutState> {
+  const user = await requireSessionUser();
+  const { placeOrder, previewOrder } = await import("@/lib/commerce/service");
+  const { CommerceError } = await import("@/lib/commerce/rules");
+  const { PlaceOrderInput, parse } = await import("@/lib/commerce/schemas");
+  const id = text(form, "confirmation_id");
+  try {
+    if (!id) {
+      const p = await previewOrder(user);
+      return { preview: { confirmation_id: p.confirmation_id, total: p.total, address: p.address, eta_minutes: p.eta_minutes, requires_ack: p.requires_ack } };
+    }
+    await placeOrder(user, parse(PlaceOrderInput, { confirmation_id: id, acknowledged: form.getAll("ack").map(String) }));
+  } catch (e) {
+    if (e instanceof CommerceError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath("/", "layout");
+  redirect("/orders");
+}
+
+export async function cartClear() {
+  const user = await requireSessionUser();
+  const { clearCart } = await import("@/lib/commerce/service");
+  await clearCart(user);
+  revalidatePath("/", "layout");
+}
