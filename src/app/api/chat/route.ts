@@ -32,6 +32,6 @@ export async function POST(req: Request) {
   } catch (e) {
     if (e instanceof GenieNotConfigured) return fail(503, "Genie is not switched on yet: the model key is missing on this server.");
     console.error(e);
-    return fail(500, "Genie hit an error. Try again.");
+    return fail(503, "Genie's model is busy or out of its free quota right now. You can still order from the cart, or try Genie again later.");
   }
 }

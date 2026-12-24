@@ -77,8 +77,9 @@ export function withFallback(primary: Model, backup: Model | null, rpm = 0): Lan
 /** For tests: forget that the primary failed. */
 export const resetFallback = () => void (primaryDownUntil = 0);
 
-// A model call that hits a rate limit is retried with backoff, so the turn (and its tool calls so far) is not lost.
-const MAX_RETRIES = 5;
+// Two retries ride out a per-minute limit. More than that only delays the answer when a daily quota is gone,
+// and the request has 60 seconds in all.
+const MAX_RETRIES = 2;
 
 type Json = Record<string, unknown>;
 const refusal = (code: string, error: string, hint: string): Json => ({ error, code, hint });

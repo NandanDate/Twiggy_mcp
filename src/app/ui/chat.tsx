@@ -303,7 +303,7 @@ export function Chat({ name, ideas, moment }: { name: string | null; ideas: Idea
     try {
       problem = JSON.parse(error.message).error;
     } catch {
-      problem = "Genie hit an error. Try again.";
+      problem = "Genie's model is busy or out of its free quota right now. You can still order from the cart, or try Genie again later.";
     }
   }
   const last = messages[messages.length - 1];
