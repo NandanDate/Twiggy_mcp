@@ -69,6 +69,8 @@ describe.skipIf(!process.env.DATABASE_URL)("Genie gates", () => {
     const turn2 = await runGenie(u, history, scripted([call("place_order", lastConfirmation), "Placed."]));
     expect(outputs(turn2)).toEqual(["PLACED"]);
     expect((await listOrders(u)).orders).toHaveLength(1);
+    // The order is now this user's "usual" in the next conversation.
+    expect(await genieInstructions(u)).toMatch(/Ordered before: Mysore Masala Dosa \(D0001\) from .* \(R001\), ordered 1 time/);
   });
 
   it("asks again above 2000 rupees: the acknowledgement counts only after the user was asked", async () => {
@@ -98,5 +100,7 @@ describe.skipIf(!process.env.DATABASE_URL)("Genie gates", () => {
     expect(text).toContain("₹400");
     expect(text).toContain("Cart now: empty");
     expect(text).toMatch(/Monday.*1:00 pm IST/i);
+    expect(text).toContain("Ordered before: no orders yet");
+    expect(text).toMatch(/Cuisines on Twiggy in Bengaluru: .*South Indian/);
   });
 });

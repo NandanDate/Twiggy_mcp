@@ -194,14 +194,14 @@ REST accepts the session cookie or the bearer token; `/mcp` accepts bearer only.
 - Done when: `npm run eval` reproduces the README table from a clean database.
 
 ### Phase 6 — Good to have (G2, G3)
-- [ ] G2: `get_order_history` tool; Genie offers "your usual from X?" when history exists.
-- [ ] G3: SSE status stream; live tracking card in chat after `place_order`.
+- [x] G2: Genie knows the user's most-ordered dishes (last ten orders, put into its instructions) and offers "your usual" by name. Done without a ninth MCP tool, so the public tool list stays exactly the contract's eight; `GET /api/orders` already serves history to other clients.
+- [x] G3: `GET /api/orders/:id/stream` (Server-Sent Events); the order card in chat and the new `/orders` page update live.
 
 ### Phase 7 — Bonus (+30), cheapest first
-- [ ] **Hinglish**: reply in the user's language and script; 5 Hinglish eval cases added.
-- [ ] **Time/weather suggestions**: time of day in code (IST); weather from Open-Meteo (no key) by city; suggestion chips above the input.
-- [ ] **Voice**: Web Speech API in, `speechSynthesis` out; mic button. Chrome-quality only, stated in README.
-- [ ] **Group orders**: host creates a share link; guests join by name with their own diet and allergens (no account); each guest's items are checked against that guest's constraints; cart shows who added what; only the host previews and places.
+- [x] **Hinglish**: Genie replies in Hinglish when the user writes it, English otherwise; 5 Hinglish eval cases in `evals/hinglish.json` with a `replies_in_hinglish` check.
+- [x] **Time/weather suggestions**: meal time from the IST hour in code; weather from Open-Meteo (no key, city centre only, cached 30 minutes); suggestion chips on the chat screen that respect the diet; Genie is told the same.
+- [x] **Voice**: mic button (browser speech recognition, `en-IN`) and the reply to a spoken request is read aloud (`speechSynthesis`). Chrome, Edge and Safari only; the button is hidden elsewhere.
+- [x] **Group orders**: host opens one for a restaurant at `/group` and shares a link; guests join by name with their own diet and allergens (no account); each guest's picks are checked against that guest, at pick time and again in the host's cart, preview and order; the cart shows who added what; only the host previews and places.
 
 ### Phase 8 — Engineering and submission
 - [ ] `README.md`: live URL, setup, `.env.example` reference, test logins and eval-token curl, MCP client config snippet, feature status table (M1–M6, G1–G3, each bonus: done / partial / not done), eval results table, AI usage log, known limits.

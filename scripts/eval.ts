@@ -1,5 +1,5 @@
 // Runs the 40 intents in data/intents.json against a running Genie and scores them.
-// Usage: npm run eval -- [base-url] [--only 1,5,6] [--concurrency 2]
+// Usage: npm run eval -- [base-url] [--only 1,5,6] [--concurrency 2] [--file evals/hinglish.json] [--out hinglish]
 // Each intent gets a fresh eval user (POST /api/eval/token) and talks to POST /api/chat.
 // The script plays the user: it says yes after a preview, up to three times, unless a question was expected.
 // Writes evals/results.json and evals/RESULTS.md.
@@ -11,11 +11,12 @@ const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 
 const base = (args.find((a) => a.startsWith("http")) ?? "http://localhost:3000").replace(/\/$/, "");
 const only = flag("--only")?.split(",").map(Number);
 const concurrency = Number(flag("--concurrency") ?? 2);
+const out = flag("--out") ?? "results";
 const YES = "Yes, go ahead and place the order.";
 const MAX_YES = 3;
 
 const dishes = new Map((JSON.parse(readFileSync("data/dishes.json", "utf8")) as Dish[]).map((d) => [d.id, d]));
-const intents = (JSON.parse(readFileSync("data/intents.json", "utf8")) as Intent[]).filter((i) => !only || only.includes(i.id));
+const intents = (JSON.parse(readFileSync(flag("--file") ?? "data/intents.json", "utf8")) as Intent[]).filter((i) => !only || only.includes(i.id));
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -119,7 +120,7 @@ async function main() {
     by_check: byCheck,
   };
 
-  writeFileSync("evals/results.json", JSON.stringify({ summary, results }, null, 1) + "\n");
+  writeFileSync(`evals/${out}.json`, JSON.stringify({ summary, results }, null, 1) + "\n");
   const md = [
     `# Genie eval results`,
     ``,
@@ -148,8 +149,8 @@ async function main() {
     }),
     ``,
   ].join("\n");
-  writeFileSync("evals/RESULTS.md", md);
-  console.log(`\nTask success ${summary.task_success}/${summary.intents}, violations ${summary.constraint_violations}, errors ${summary.errors}. Wrote evals/results.json and evals/RESULTS.md`);
+  writeFileSync(`evals/${out.toUpperCase()}.md`, md);
+  console.log(`\nTask success ${summary.task_success}/${summary.intents}, violations ${summary.constraint_violations}, errors ${summary.errors}. Wrote evals/${out}.json and evals/${out.toUpperCase()}.md`);
   process.exit(summary.errors || summary.task_success < summary.intents ? 1 : 0);
 }
 

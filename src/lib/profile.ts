@@ -40,7 +40,7 @@ const DIET_ALIASES: Record<string, Diet> = {
   eggitarian: "eggetarian",
 };
 
-const diet = z.preprocess((v) => {
+export const diet = z.preprocess((v) => {
   if (typeof v !== "string") return v;
   const key = v.trim().toLowerCase();
   return DIET_ALIASES[key] ?? key;
@@ -53,7 +53,7 @@ const city = z.string().transform((v, ctx) => {
   return z.NEVER;
 });
 
-const allergens = z.array(z.string().max(40)).max(20).default([]).transform(normalizeAllergens);
+export const allergens = z.array(z.string().max(40)).max(20).default([]).transform(normalizeAllergens);
 const budget = z.number().int().positive().max(100000).nullish().transform((v) => v ?? null);
 
 /** Body of POST /api/eval/token, as fixed by the brief. `address` is an optional extra. */

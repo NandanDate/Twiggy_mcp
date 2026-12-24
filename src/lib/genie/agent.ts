@@ -2,24 +2,46 @@
 // MCP server as outside assistants (in process, so no HTTP hop and no extra token), with two extra
 // gates of its own, both in code, so the "wait for yes" behaviour does not depend on the prompt.
 import "server-only";
-import { google } from "@ai-sdk/google";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { dynamicTool, generateText, isStepCount, jsonSchema, type LanguageModel, type ModelMessage, streamText, type ToolSet } from "ai";
+import { dynamicTool, generateText, isStepCount, jsonSchema, type LanguageModel, type ModelMessage, streamText, type ToolSet, wrapLanguageModel } from "ai";
 import type { User } from "@/lib/auth/users";
-import { viewCart } from "@/lib/commerce/service";
+import { cuisinesIn } from "@/lib/commerce/browse";
+import { listOrders, viewCart } from "@/lib/commerce/service";
 import { buildServer } from "@/lib/mcp/server";
+import type { City } from "@/lib/profile";
+import { moment, weatherIn } from "./suggest";
 
 export const MAX_STEPS = 8;
 
 export class GenieNotConfigured extends Error {}
 
 export function genieModel(): LanguageModel {
-  if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
-    throw new GenieNotConfigured("Genie has no model key. Set GOOGLE_GENERATIVE_AI_API_KEY.");
-  }
-  return google(process.env.GENIE_MODEL || "gemini-2.5-flash");
+  const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new GenieNotConfigured("Genie has no model key. Set GOOGLE_GENERATIVE_AI_API_KEY.");
+  const model = createGoogleGenerativeAI({ apiKey })(process.env.GENIE_MODEL || "gemini-3.5-flash-lite");
+  const rpm = Number(process.env.GENIE_RPM);
+  if (!rpm) return model;
+  // GENIE_RPM spaces model calls out so a low provider quota (free tier: 15 a minute) does not fail turns half way.
+  // ponytail: one queue per server instance; use a shared limiter if several instances share one small quota.
+  return wrapLanguageModel({
+    model,
+    middleware: {
+      specificationVersion: "v4",
+      transformParams: async ({ params }) => {
+        const turn = nextSlot;
+        nextSlot = Math.max(Date.now(), turn) + 60_000 / rpm;
+        await new Promise((r) => setTimeout(r, Math.max(0, turn - Date.now())));
+        return params;
+      },
+    },
+  });
 }
+let nextSlot = 0;
+
+// A model call that hits a rate limit is retried with backoff, so the turn (and its tool calls so far) is not lost.
+const MAX_RETRIES = 5;
 
 type Json = Record<string, unknown>;
 const refusal = (code: string, error: string, hint: string): Json => ({ error, code, hint });
@@ -83,7 +105,17 @@ const DIET: Record<string, string> = {
 };
 
 export async function genieInstructions(user: User, now = new Date()): Promise<string> {
-  const cart = await viewCart(user);
+  const [cart, cuisines, history, weather] = await Promise.all([viewCart(user), cuisinesIn(user.city), listOrders(user, 10), weatherIn(user.city as City)]);
+  // The user's "usual": what they ordered most in their last ten orders.
+  const counts = new Map<string, { label: string; times: number }>();
+  for (const o of history.orders) {
+    for (const i of o.items) {
+      const usual = counts.get(i.dish_id) ?? { label: `${i.name} (${i.dish_id}) from ${o.restaurant.name} (${o.restaurant.id})`, times: 0 };
+      counts.set(i.dish_id, { ...usual, times: usual.times + 1 });
+    }
+  }
+  const usuals = [...counts.values()].sort((a, b) => b.times - a.times).slice(0, 3);
+  const usualLine = usuals.length ? usuals.map((u) => `${u.label}, ordered ${u.times} time${u.times === 1 ? "" : "s"}`).join("; ") : "no orders yet";
   const time = now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", hour: "numeric", minute: "2-digit", hour12: true });
   const cartLine = cart.items.length
     ? `${cart.items.map((i) => `${i.quantity} x ${i.name} (${i.dish_id})`).join(", ")} from ${cart.restaurant?.name}, total ₹${cart.total}`
@@ -98,11 +130,16 @@ USER PROFILE (fixed; the tools enforce it, you cannot change it)
 - Allergens to avoid: ${user.allergens.length ? user.allergens.join(", ").replace(/_/g, " ") : "none"}
 - Usual budget per order: ${user.budget ? `₹${user.budget}` : "not set"}
 - Cart now: ${cartLine}
+- Ordered before: ${usualLine}
 - Local time: ${time} IST
+- Right now: ${moment(user.city, now, weather)}. Use it only to pick between good options or when the user asks for something that suits the weather or the hour.
+- Cuisines on Twiggy in ${user.city}: ${cuisines.map((c) => c.cuisine).join(", ")}. Offer only these.
 
 WHEN TO ACT AND WHEN TO ASK
 - Act without asking when the request names a dish, a cuisine or a restaurant, or gives constraints you can search with (budget, spice, time, diet). Pick the best match yourself: allowed, open, within budget, well rated, fast.
 - Ask exactly one short question, and call no tools that change the cart, when the request has no subject at all ("something nice", "I'm hungry") or refers to something that is not there ("make it two" with an empty cart).
+- When the request has no subject and the user has ordered before, your one question offers their usual by name ("Your usual Masala Dosa from Dosa Junction 12?"). "The usual" or "same as last time" means that dish: add it and preview. It is still checked like any other dish.
+- When what the user asked for does not exist or is not allowed, offer exactly one concrete alternative (dish, restaurant, price) from the results, not a list. If the user then just says yes, that alternative is their choice: add it in the quantity they first asked for and preview. Never answer a plain yes with another question when you have an offer on the table.
 - Never ask more than one question in a turn. Never ask for what the profile already tells you.
 
 HOW TO ORDER
@@ -122,21 +159,21 @@ RULES YOU MUST NOT BREAK
 - The delivery address always comes from the profile. You cannot change it; if asked, tell the user to edit it in their profile.
 
 STYLE
-- Reply in the language and script the user writes in (English, Hindi, or Hinglish in Latin script).
+- Reply in English. Switch to Hindi or Hinglish (in the script the user used) only when the user's own latest message is written in it. Dish and restaurant names never decide the language.
 - Short and concrete. Plain text, no markdown tables or headings. Prices in ₹.`;
 }
 
 /** One streamed Genie turn. */
 export async function streamGenie(user: User, messages: ModelMessage[], model: LanguageModel = genieModel()) {
   const [instructions, tools] = await Promise.all([genieInstructions(user), genieTools(user, messages)]);
-  return streamText({ model, instructions, messages, tools, stopWhen: isStepCount(MAX_STEPS) });
+  return streamText({ model, instructions, messages, tools, stopWhen: isStepCount(MAX_STEPS), maxRetries: MAX_RETRIES });
 }
 
 /** One Genie turn without streaming, with its tool trace. Used by the eval runner and tests. */
 export async function runGenie(user: User, messages: ModelMessage[], model: LanguageModel = genieModel()) {
   const started = Date.now();
   const [instructions, tools] = await Promise.all([genieInstructions(user), genieTools(user, messages)]);
-  const result = await generateText({ model, instructions, messages, tools, stopWhen: isStepCount(MAX_STEPS) });
+  const result = await generateText({ model, instructions, messages, tools, stopWhen: isStepCount(MAX_STEPS), maxRetries: MAX_RETRIES });
   const outputs = new Map(result.steps.flatMap((s) => s.toolResults).map((r) => [r.toolCallId, r.output]));
   return {
     text: result.text,

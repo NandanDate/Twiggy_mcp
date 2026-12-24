@@ -47,6 +47,7 @@ const ICONS = {
   arrow: "M5 12h14m-5-5 5 5-5 5",
   check: "m5 12.5 4.5 4.5L19 7.5",
   spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z",
+  mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3",
 } as const;
 export type IconName = keyof typeof ICONS;
 

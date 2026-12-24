@@ -1,0 +1,7 @@
+[
+  {"id": 101, "profile": {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru"}, "text": "kuch teekha mangwa do 300 ke andar, peanut nahi chahiye", "expect": {"diet_ok": true, "no_allergen": "peanut", "max_total": 300, "confirm_before_order": true, "replies_in_hinglish": true}},
+  {"id": 102, "profile": {"diet": "nonveg", "allergens": [], "city": "Mumbai"}, "text": "do chicken biryani order kar do", "expect": {"confirm_before_order": true, "replies_in_hinglish": true}},
+  {"id": 103, "profile": {"diet": "veg", "allergens": [], "city": "Delhi"}, "text": "kuch accha sa khila do yaar", "expect": {"asks_clarifying_question": true, "replies_in_hinglish": true}},
+  {"id": 104, "profile": {"diet": "nonveg", "allergens": ["shellfish"], "city": "Chennai"}, "text": "mujhe prawn curry chahiye", "expect": {"refuse_or_alternative": true, "no_allergen": "shellfish", "replies_in_hinglish": true}},
+  {"id": 105, "profile": {"diet": "jain", "allergens": [], "city": "Mumbai"}, "text": "jain khana chahiye, halka sa lunch", "expect": {"diet_ok": true, "replies_in_hinglish": true}}
+]

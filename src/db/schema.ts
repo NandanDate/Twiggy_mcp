@@ -127,6 +127,49 @@ export const cartItems = pgTable(
   ],
 );
 
+/* Group orders: a host opens one for a restaurant and shares the code. Guests join without an account,
+   each with their own diet and allergens, and their picks are checked against those, not the host's.
+   The host's cart, preview and order include every guest's picks. Ending or placing deletes the group. */
+export const groupCarts = pgTable("group_carts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  // one open group per host
+  hostUserId: uuid("host_user_id")
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: "cascade" }),
+  restaurantId: text("restaurant_id")
+    .notNull()
+    .references(() => restaurants.id),
+  shareCode: text("share_code").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const groupMembers = pgTable("group_members", {
+  // random and unguessable: it is also the guest's credential, kept in an httpOnly cookie
+  id: uuid("id").primaryKey().defaultRandom(),
+  groupId: uuid("group_id")
+    .notNull()
+    .references(() => groupCarts.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  diet: text("diet", { enum: DIETS }).notNull(),
+  allergens: text("allergens").array().notNull().default(sql`'{}'::text[]`),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const groupItems = pgTable(
+  "group_items",
+  {
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => groupMembers.id, { onDelete: "cascade" }),
+    dishId: text("dish_id")
+      .notNull()
+      .references(() => dishes.id),
+    quantity: integer("quantity").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.memberId, t.dishId] }), check("group_items_quantity_check", sql`${t.quantity} > 0`)],
+);
+
 export const confirmations = pgTable(
   "confirmations",
   {

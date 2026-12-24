@@ -3,13 +3,18 @@ import { CartRail, Chat } from "@/app/ui/chat";
 import { Panel, Tag } from "@/app/ui/kit";
 import { AppShell } from "@/app/ui/shell";
 import { requireSessionUser } from "@/lib/auth/users";
+import { moment, suggestions, weatherIn } from "@/lib/genie/suggest";
+import type { City } from "@/lib/profile";
 
 export const metadata = { title: "Genie · Twiggy Genie" };
 
+const HINGLISH = { label: "Kuch meetha mangwa do", prompt: "Kuch meetha mangwa do, 200 ke andar" };
 const DIET: Record<string, string> = { veg: "Vegetarian", jain: "Jain", eggetarian: "Eggetarian", nonveg: "Non-vegetarian" };
 
 export default async function ChatPage() {
   const user = await requireSessionUser();
+  const weather = await weatherIn(user.city as City);
+  const now = new Date();
   const aside = (
     <>
       <CartRail />
@@ -39,7 +44,7 @@ export default async function ChatPage() {
   );
   return (
     <AppShell user={user} active="chat" aside={aside}>
-      <Chat name={user.name} />
+      <Chat name={user.name} ideas={[...suggestions(now, weather, user.diet), HINGLISH]} moment={moment(user.city, now, weather)} />
     </AppShell>
   );
 }

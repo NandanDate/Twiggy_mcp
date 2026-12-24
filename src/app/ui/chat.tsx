@@ -2,7 +2,7 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { btn, cx, foodEmoji, Icon, Notice, Plate, Tag } from "@/app/ui/kit";
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -176,17 +176,16 @@ const STAGE_LABEL: Record<string, string> = {
   CANCELLED: "Cancelled",
 };
 
-/** Order status, refreshed every few seconds until it is delivered or cancelled. */
-function OrderCard({ initial }: { initial: Json }) {
+/** Order status, pushed live over Server-Sent Events until it is delivered or cancelled. */
+export function OrderCard({ initial, detailed }: { initial: Json; detailed?: boolean }) {
   const [order, setOrder] = useState(initial);
   const done = order.status === "DELIVERED" || order.status === "CANCELLED";
   useEffect(() => {
     if (done) return;
-    const timer = setInterval(async () => {
-      const res = await fetch(`/api/orders/${initial.id}`);
-      if (res.ok) setOrder(await res.json());
-    }, 4000);
-    return () => clearInterval(timer);
+    // EventSource reconnects by itself when the server ends a stream; it is closed here once the order is final.
+    const source = new EventSource(`/api/orders/${initial.id}/stream`);
+    source.onmessage = (e) => setOrder(JSON.parse(e.data));
+    return () => source.close();
   }, [done, initial.id]);
 
   const at = STAGES.indexOf(order.status);
@@ -209,21 +208,34 @@ function OrderCard({ initial }: { initial: Json }) {
           ))}
         </ol>
       )}
-      <p className="mt-3 font-mono text-[11px] text-ink-3">Order {String(order.id).slice(0, 8)}</p>
+      {detailed && (
+        <p className="mt-4 text-sm text-ink-2">{order.items.map((i: Json) => `${i.quantity} × ${i.name}`).join(", ")}</p>
+      )}
+      <p className="mt-3 flex items-center gap-2 font-mono text-[11px] text-ink-3">
+        Order {String(order.id).slice(0, 8)}
+        {!done && (
+          <span className="flex items-center gap-1.5 font-sans font-bold text-brand-deep">
+            <span className="animate-ping-soft size-1.5 rounded-full bg-brand" /> Live
+          </span>
+        )}
+      </p>
     </div>
   );
 }
 
 /* ---------- Chat ---------- */
 
-const IDEAS = [
-  "Something spicy under ₹300 that arrives in 40 minutes",
-  "Chicken biryani for two",
-  "A light vegetarian dinner, no dairy",
-  "Kuch meetha mangwa do, 200 ke andar",
-];
+type Idea = { label: string; prompt: string };
 
-export function Chat({ name }: { name: string | null }) {
+// Browser speech recognition (Chrome, Edge, Safari). Not in the TypeScript DOM types.
+type Recognition = { lang: string; start(): void; stop(): void; onresult: ((e: { results: { 0: { transcript: string } }[] }) => void) | null; onend: (() => void) | null };
+const recognitionClass = () => {
+  const w = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition;
+};
+const noop = () => () => {};
+
+export function Chat({ name, ideas, moment }: { name: string | null; ideas: Idea[]; moment: string }) {
   const { messages, sendMessage, status, error, stop } = useChat({ transport: new DefaultChatTransport({ api: "/api/chat" }) });
   const [input, setInput] = useState("");
   const end = useRef<HTMLDivElement>(null);
@@ -239,6 +251,38 @@ export function Chat({ name }: { name: string | null }) {
     sendMessage({ text });
     setInput("");
   };
+
+  // Voice: speak the request, and hear the reply to a spoken request read back.
+  const canListen = useSyncExternalStore(noop, () => !!recognitionClass(), () => false);
+  const [listening, setListening] = useState(false);
+  const recognition = useRef<Recognition | null>(null);
+  const spoken = useRef(false);
+  const listen = () => {
+    if (listening) return recognition.current?.stop();
+    const Recognizer = recognitionClass();
+    if (!Recognizer) return;
+    const r = (recognition.current = new Recognizer());
+    r.lang = "en-IN";
+    r.onresult = (e) => {
+      spoken.current = true;
+      say(e.results[0][0].transcript);
+    };
+    r.onend = () => setListening(false);
+    setListening(true);
+    r.start();
+  };
+  const lastMessage = messages[messages.length - 1];
+  useEffect(() => {
+    if (status !== "ready" || !spoken.current || lastMessage?.role !== "assistant") return;
+    spoken.current = false;
+    const text = lastMessage.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ").trim();
+    if (text && "speechSynthesis" in window) {
+      const speech = new SpeechSynthesisUtterance(text);
+      speech.lang = "en-IN";
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(speech);
+    }
+  }, [status, lastMessage]);
 
   let problem: string | null = null;
   if (error) {
@@ -264,15 +308,18 @@ export function Chat({ name }: { name: string | null }) {
             <p className="mx-auto mt-2 max-w-md text-[15px] leading-6 text-ink-2">
               Say it in one sentence. Genie finds the dish, fills the cart, and places nothing until you say yes.
             </p>
-            <div className="mx-auto mt-7 grid max-w-xl gap-2.5 sm:grid-cols-2">
-              {IDEAS.map((idea, i) => (
+            <p className="mx-auto mt-6 flex w-fit items-center gap-2 rounded-full bg-sun-tint px-3.5 py-1.5 text-[13px] font-bold text-[#7a4b00]">
+              <Icon name="clock" className="size-4" /> {moment}
+            </p>
+            <div className="mx-auto mt-3 grid max-w-xl gap-2.5 sm:grid-cols-2">
+              {ideas.map((idea, i) => (
                 <button
-                  key={idea}
-                  onClick={() => say(idea)}
+                  key={idea.label}
+                  onClick={() => say(idea.prompt)}
                   style={{ animationDelay: `${150 + i * 70}ms` }}
                   className="animate-rise rounded-ctl border border-rule bg-paper px-4 py-3 text-left text-sm font-semibold shadow-soft transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-lift"
                 >
-                  {idea}
+                  {idea.label}
                 </button>
               ))}
             </div>
@@ -326,7 +373,7 @@ export function Chat({ name }: { name: string | null }) {
           </div>
         )}
         {problem && <Notice tone="error">{problem}</Notice>}
-        <div ref={end} />
+        <div ref={end} className="h-16" />
       </div>
 
       <form
@@ -340,10 +387,21 @@ export function Chat({ name }: { name: string | null }) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           aria-label="Message Genie"
-          placeholder="Tell Genie what you want to eat"
+          placeholder={listening ? "Listening…" : "Tell Genie what you want to eat"}
           maxLength={500}
           className="min-w-0 grow bg-transparent py-2 text-[15px] outline-none placeholder:text-ink-3"
         />
+        {canListen && !busy && (
+          <button
+            type="button"
+            onClick={listen}
+            aria-label={listening ? "Stop listening" : "Speak your order"}
+            aria-pressed={listening}
+            className={cx("grid size-11 shrink-0 place-items-center rounded-full transition-colors duration-200", listening ? "animate-pulse bg-brand text-white" : "text-ink-2 hover:bg-ground")}
+          >
+            <Icon name="mic" />
+          </button>
+        )}
         {busy ? (
           <button type="button" onClick={() => stop()} className={cx(btn.plain, "!rounded-full !px-4")}>
             Stop

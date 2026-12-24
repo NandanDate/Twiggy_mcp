@@ -3,15 +3,15 @@ import { logout } from "@/app/actions";
 import { ButtonLink, cx, Icon, type IconName, Logo, Tag } from "@/app/ui/kit";
 import { GenieScene } from "@/app/ui/scene";
 
-type Section = "home" | "restaurants" | "chat" | "profile" | "tokens";
+type Section = "home" | "restaurants" | "chat" | "orders" | "group" | "profile" | "tokens";
 type ShellUser = { name: string | null; email: string | null } | null;
 
-// Orders is a planned screen (PLAN.md phase 6); shown so the app's shape is clear.
 const NAV: { key: string; label: string; icon: IconName; href?: string; auth?: boolean }[] = [
   { key: "home", label: "Overview", icon: "home", href: "/" },
   { key: "restaurants", label: "Restaurants", icon: "store", href: "/#restaurants" },
   { key: "chat", label: "Genie chat", icon: "chat", href: "/chat" },
-  { key: "orders", label: "Orders", icon: "bag" },
+  { key: "orders", label: "Orders", icon: "bag", href: "/orders" },
+  { key: "group", label: "Group order", icon: "plus", href: "/group" },
   { key: "profile", label: "Food rules", icon: "user", href: "/profile", auth: true },
   { key: "tokens", label: "MCP tokens", icon: "key", href: "/profile#tokens", auth: true },
 ];

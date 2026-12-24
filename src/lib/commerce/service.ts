@@ -4,11 +4,12 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, gt, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
-import { cartItems, carts, confirmations, dishes, orderItems, orders, restaurants } from "@/db/schema";
+import { cartItems, carts, confirmations, dishes, groupCarts, groupItems, groupMembers, orderItems, orders, restaurants } from "@/db/schema";
 import type { User } from "@/lib/auth/users";
 import { resolveCity } from "@/lib/profile";
 import {
   type Ack,
+  type Eater,
   ackWarnings,
   blockedReasons,
   cartHash,
@@ -174,18 +175,47 @@ export async function getMenu(user: User, input: MenuInput) {
 
 /* ---------- Cart ---------- */
 
-type Loaded = { restaurant: Restaurant | null; lines: { dish: Dish; quantity: number }[] };
+type Guest = Eater & { name: string };
+// `own`: the cart's owner put this dish in. `guests`: group-order guests who picked it.
+type Line = { dish: Dish; quantity: number; own: boolean; guests: Guest[] };
+type Loaded = { restaurant: Restaurant | null; lines: Line[] };
 
 async function loadCart(userId: string, tx: Db = db): Promise<Loaded> {
-  const [cart] = await tx.select().from(carts).where(eq(carts.userId, userId)).limit(1);
-  if (!cart?.restaurantId) return { restaurant: null, lines: [] };
-  const lines = await tx
-    .select({ dish: dishes, quantity: cartItems.quantity })
-    .from(cartItems)
-    .innerJoin(dishes, eq(dishes.id, cartItems.dishId))
-    .where(eq(cartItems.cartId, cart.id))
-    .orderBy(dishes.id);
-  return { restaurant: lines.length ? await restaurantById(cart.restaurantId, tx) : null, lines };
+  const [[cart], [group]] = await Promise.all([
+    tx.select().from(carts).where(eq(carts.userId, userId)).limit(1),
+    tx.select().from(groupCarts).where(eq(groupCarts.hostUserId, userId)).limit(1),
+  ]);
+  // An open group order fixes the restaurant, even while the host has added nothing.
+  const restaurantId = group?.restaurantId ?? cart?.restaurantId;
+  if (!restaurantId) return { restaurant: null, lines: [] };
+
+  const lines = new Map<string, Line>();
+  if (cart?.restaurantId === restaurantId) {
+    const own = await tx.select({ dish: dishes, quantity: cartItems.quantity }).from(cartItems).innerJoin(dishes, eq(dishes.id, cartItems.dishId)).where(eq(cartItems.cartId, cart.id));
+    for (const l of own) lines.set(l.dish.id, { ...l, own: true, guests: [] });
+  }
+  if (group) {
+    const picks = await tx
+      .select({ dish: dishes, quantity: groupItems.quantity, name: groupMembers.name, diet: groupMembers.diet, allergens: groupMembers.allergens })
+      .from(groupItems)
+      .innerJoin(groupMembers, eq(groupMembers.id, groupItems.memberId))
+      .innerJoin(dishes, eq(dishes.id, groupItems.dishId))
+      .where(eq(groupMembers.groupId, group.id))
+      .orderBy(groupMembers.createdAt);
+    for (const { dish, quantity, ...guest } of picks) {
+      const line = lines.get(dish.id) ?? { dish, quantity: 0, own: false, guests: [] };
+      lines.set(dish.id, { ...line, quantity: line.quantity + quantity, guests: [...line.guests, guest] });
+    }
+  }
+  const sorted = [...lines.values()].sort((a, b) => a.dish.id.localeCompare(b.dish.id));
+  return { restaurant: sorted.length ? await restaurantById(restaurantId, tx) : null, lines: sorted };
+}
+
+/** Why a cart line may not be ordered. Each dish is checked against everyone who will eat it: the owner for their own picks, each guest for theirs. */
+function lineReasons(user: User, l: Line) {
+  const own = l.own ? blockedReasons(user, l.dish) : [];
+  const guests = l.guests.flatMap((g) => blockedReasons(g, l.dish).map((r) => ({ ...r, message: `For ${g.name}: ${r.message.replace("the profile diet is", "their diet is")}` })));
+  return [...own, ...guests];
 }
 
 const totalOf = (c: Loaded) => c.lines.reduce((sum, l) => sum + l.dish.price * l.quantity, 0);
@@ -196,8 +226,9 @@ function cartView(user: User, c: Loaded) {
   const travel = c.restaurant ? travelMinutes(c.restaurant, user) : 0;
   const total = totalOf(c);
   const items = c.lines.map((l) => {
-    const reasons = blockedReasons(user, l.dish);
+    const reasons = lineReasons(user, l);
     return {
+      ...(l.guests.length ? { added_by: [...(l.own ? ["host"] : []), ...l.guests.map((g) => g.name)] } : {}),
       dish_id: l.dish.id,
       name: l.dish.name,
       veg_type: l.dish.vegType,
@@ -249,11 +280,14 @@ function assertOrderable(user: User, c: Loaded) {
       "Tell the user it is closed and offer an open restaurant from search_restaurants.",
     );
   }
-  for (const l of c.lines) assertDishAllowed(user, l.dish);
+  for (const l of c.lines) throwIfBlocked(l.dish, lineReasons(user, l));
 }
 
-function assertDishAllowed(user: User, dish: Dish) {
-  const reasons = blockedReasons(user, dish);
+function assertDishAllowed(eater: Eater, dish: Dish) {
+  throwIfBlocked(dish, blockedReasons(eater, dish));
+}
+
+function throwIfBlocked(dish: Dish, reasons: ReturnType<typeof blockedReasons>) {
   if (reasons.length) {
     throw new CommerceError(
       reasons[0].code,
@@ -293,6 +327,15 @@ export async function addToCart(user: User, input: AddToCartInput) {
         );
       }
       assertDishAllowed(user, dish);
+      const [group] = await tx.select().from(groupCarts).where(eq(groupCarts.hostUserId, user.id)).limit(1);
+      if (group && group.restaurantId !== dish.restaurantId) {
+        throw new CommerceError(
+          "DIFFERENT_RESTAURANT",
+          `A group order is open for another restaurant; ${dish.name} is from ${restaurant.name}.`,
+          "The group order fixes the restaurant. Add dishes from it, or tell the user to end the group order first on the Group order page.",
+          { cart_restaurant_id: group.restaurantId },
+        );
+      }
       if (items.length && cart.restaurantId !== dish.restaurantId) {
         if (!input.replace_cart) {
           throw new CommerceError(
@@ -418,6 +461,8 @@ export async function placeOrder(user: User, input: PlaceOrderInput) {
     );
     await tx.delete(cartItems).where(eq(cartItems.cartId, cartRow.id));
     await tx.update(carts).set({ restaurantId: null, updatedAt: new Date() }).where(eq(carts.id, cartRow.id));
+    // A placed group order is over: the group and its guests' picks go with it.
+    await tx.delete(groupCarts).where(eq(groupCarts.hostUserId, user.id));
     return order.id;
   });
 

@@ -10,7 +10,7 @@ Twiggy is a food delivery app in 6 Indian cities. This repo holds three pieces i
 
 Built for India AI Open, Round 2 (AI Engineer, Build). The full phase-wise plan is in [PLAN.md](PLAN.md).
 
-> **Status: day 1.** Phase 0 (setup, schema, seed), Phase 1 (auth, profile, tokens), Phase 2 (commerce API with guardrails) and Phase 3 (MCP server) are done and verified on the live URL. Phase 4 (Genie chat) and Phase 5 (eval runner) are built and tested with a scripted model, but **have not yet run against Gemini**: no eval numbers exist yet. Everything marked "planned" is not built.
+> **Status: day 1.** Phase 0 (setup, schema, seed), Phase 1 (auth, profile, tokens), Phase 2 (commerce API with guardrails) and Phase 3 (MCP server) are done and verified on the live URL. Phase 4 (Genie chat) and Phase 5 (eval runner) are built and tested with a scripted model, but work against Gemini locally; a complete eval run is still pending (free-tier quota). Phase 6 (order history, live tracking) and Phase 7 (bonus features) are built and tested locally. Everything marked "planned" is not built.
 
 ## Live link
 
@@ -26,13 +26,16 @@ Hosted on Vercel, database on Neon. Every push to the default branch `uat` deplo
 | M1 Auth and profile: sign up, log in, profile (address, diet, allergens, budget), MCP tokens, `POST /api/eval/token` | Done |
 | M2 Commerce API: search with filters and delivery time, menu, cart, preview, place, track, cancel, history (REST) | Done |
 | M3 MCP server at `/mcp`: 8 tools with input and output schemas, bearer token per user, confirmation id enforced in code | Done |
-| M4 Genie agent (multi-turn, clarifying question, confirm before order) | Built. Confirm gate and second-ask gate pass tests with a scripted model. Not yet run against Gemini |
+| M4 Genie agent (multi-turn, clarifying question, confirm before order) | Done. Tested against Gemini locally: multi-turn edits, clarifying question, confirm before order, second ask above ₹2,000 |
 | M5 Guardrails in code: diet, allergens, confirmation id, ₹2,000 and budget re-ask, closed restaurants, address only from profile, sanitised descriptions | Done; the MCP tools and the REST API share the same checks |
-| M6 Evals (40 intents) | Runner and scorer built (`npm run eval`), scorer tested. No run yet, so no numbers |
-| G1 Streaming replies with tool-call trace | Built (`/chat`). Not yet seen with a live model |
-| G2 Preference memory | Planned |
-| G3 Live order tracking (SSE) | Planned |
-| Bonus: Hinglish, voice, time/weather suggestions, group orders | Planned |
+| M6 Evals (40 intents) | Runner and scorer done. Partial results only, see Evals |
+| G1 Streaming replies with tool-call trace | Done (`/chat`) |
+| G2 Order history and "your usual" | Built: Genie is told the user's most-ordered dishes and offers them by name; `/orders` page lists past orders |
+| G3 Live order tracking | Built: `GET /api/orders/:id/stream` (Server-Sent Events) drives the order card in chat and on `/orders` |
+| Bonus: Hinglish | Built: replies in Hinglish when the user writes it. 5 eval cases in `evals/hinglish.json` |
+| Bonus: time and weather suggestions | Built: chips on `/chat` from the IST hour and Open-Meteo weather, filtered by diet |
+| Bonus: voice ordering | Built: mic button and spoken replies. Chrome, Edge, Safari only. Works best for English; Hinglish recognition is whatever the browser gives |
+| Bonus: group orders | Built: `/group`. Guests join by link without an account; each guest's dishes are checked against their own diet and allergens; the host places one order |
 
 ## Using the MCP server
 
@@ -87,6 +90,8 @@ All routes take the session cookie or `Authorization: Bearer <token>` and act on
 | `POST /api/orders` | `{confirmation_id, acknowledged?}`. Places the order. |
 | `GET /api/orders`, `GET /api/orders/:id` | History; one order with status and timeline (`:id` may be `latest`). |
 | `POST /api/orders/:id/cancel` | Only while `PLACED` or `ACCEPTED`. |
+| `GET /api/orders/:id/stream` | Order status as Server-Sent Events, until delivered or cancelled. |
+| `POST /api/chat` | One Genie turn. Streams for the browser; `{"stream": false}` returns JSON with the tool trace. |
 
 Rules that hold for every client, enforced in `src/lib/commerce/` and re-checked at add, preview and place:
 
@@ -238,7 +243,22 @@ For each intent in `data/intents.json` the runner creates a fresh eval user, sen
 
 It reports task success, constraint violations, average tool calls, latency p50/p95 per turn and tokens, and writes `evals/results.json` and `evals/RESULTS.md`. Cost is computed only when `EVAL_USD_PER_M_INPUT` and `EVAL_USD_PER_M_OUTPUT` are set, since prices change.
 
-**Results: none yet.** The runner has not been run against a live model. This section will carry the table from `evals/RESULTS.md`, unedited.
+**Results so far (24 Dec, `gemini-3.5-flash-lite`, free tier).** No complete 40-intent run exists with the current prompt yet, so there is no final table.
+
+- First full run, before any prompt fixes: 37 of 40 passed, 0 constraint violations. The three failures: two "a dessert under 150" intents in cities where the dataset has no such dessert (Genie said so; the scorer still counts it as a failure, and was left strict), and one where Genie offered a list of alternatives and then did not act on a plain "yes".
+- After the fixes (English unless the user writes Hinglish, one concrete alternative, real cuisines per city) a second full run reached 33 of 40 intents, all 33 passing, and then stopped: the key's free daily request quota ran out. The remaining 7 were not run.
+- The 5 Hinglish cases in `evals/hinglish.json` have not been run yet for the same reason.
+
+The final table from `evals/RESULTS.md` goes here, unedited, after one complete run.
+
+## Group orders
+
+1. The host opens `/group`, picks a restaurant and gets a link.
+2. Guests open the link, give a name, diet and allergies, and add dishes. A dish that breaks a guest's own rules is switched off for that guest and refused by the server. A vegetarian host can still host a guest who eats meat.
+3. The host's cart shows every pick with who added it. The same checks run again at preview and at order, per person. If a guest changes a pick after the preview, the confirmation is void (`CART_CHANGED`).
+4. Only the host can place the order, through Genie or any MCP client: `view_cart` and `preview_order` include the guests' picks. Placing or ending the group order invalidates the link.
+
+A guest's credential is a random id in an httpOnly cookie. Guests see each other's names and picks, not each other's diets or allergies.
 
 ## Genie
 
@@ -261,6 +281,7 @@ Claude Code (Anthropic) is used as a coding assistant throughout. Entries are ad
 | 1 | UI rework after feedback (red and white theme, split-screen sign-in, app layout). Phase 2: commerce rules, service, REST routes, 55 tests, cart wired into the home page. | Rejected the first bordered design and gave two reference screenshots and the red/white theme. Asked for local verification before each deploy. Checked the REST flow with curl and the cart in a browser. |
 | 1 | Phase 3: MCP server (8 tools, schemas, route, auth), smoke script, MCP tests. | Asked how the MCP server is used; client config snippets added to README and the profile page. Smoke test run locally and against the live URL. |
 | 1 | Phases 4 and 5: Genie agent (prompt, MCP client, two code gates), `/api/chat`, chat screen with tool trace and preview card, eval runner and scorer, tests. | Written before a Gemini key was available: gates tested with a scripted mock model, scorer with synthetic conversations. Prompt and scorer rules still need a real run. |
+| 2 | First runs against Gemini; prompt fixes from eval failures (language, alternatives, cuisines); request pacing for the free-tier quota. Phase 6: order history in Genie, live tracking over SSE, Orders page. Phase 7: Hinglish evals, time and weather suggestions, voice, group orders. | Supplied the Gemini key. Eval failures read one by one: two are intents with no matching dish in the dataset and were left as failures; one was a scorer bug and was fixed with a test. |
 
 ## Architecture
 
