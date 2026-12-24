@@ -26,7 +26,7 @@ Hosted on Vercel, database on Neon. Every push to the default branch `uat` deplo
 | M1 Auth and profile: sign up, log in, profile (address, diet, allergens, budget), MCP tokens, `POST /api/eval/token` | Done |
 | M2 Commerce API: search with filters and delivery time, menu, cart, preview, place, track, cancel, history (REST) | Done |
 | M3 MCP server at `/mcp`: 8 tools with input and output schemas, bearer token per user, confirmation id enforced in code | Done |
-| M4 Genie agent (multi-turn, clarifying question, confirm before order) | Done. Tested against Gemini locally: multi-turn edits, clarifying question, confirm before order, second ask above ₹2,000 |
+| M4 Genie agent (multi-turn, clarifying question, confirm before order) | Done and live. Multi-turn edits, one clarifying question, confirm before order, second ask above ₹2,000 |
 | M5 Guardrails in code: diet, allergens, confirmation id, ₹2,000 and budget re-ask, closed restaurants, address only from profile, sanitised descriptions | Done; the MCP tools and the REST API share the same checks |
 | M6 Evals (40 intents) | Runner and scorer done. Done: 39 of 40 on the sample intents, 0 constraint violations, with tool calls, latency, tokens and cost. See Evals |
 | Manual ordering: `/cart` page with quantity steppers, bill, two-step checkout (review, then confirm), cancel from `/orders` | Done. Uses the same preview and confirmation id as the agent, so it cannot skip a check |
@@ -233,6 +233,7 @@ The dataset has no images. `public/food/` holds one freely licensed photo per di
 ```bash
 npm run eval -- https://twiggy-genie-flame-three.vercel.app            # all 40 intents
 npm run eval -- http://localhost:3000 --only 1,5,6 --concurrency 1     # a few, slowly
+npm run eval -- http://localhost:3000 --file evals/hinglish.json --out hinglish-results   # the Hinglish cases
 ```
 
 For each intent in `data/intents.json` the runner creates a fresh eval user, sends the sentence to `POST /api/chat`, and plays the user: after a preview it says yes, up to three times. It then scores the conversation from the tool trace and from the cart and orders read back through the API, checked against `data/dishes.json`. It never trusts what Genie says it did.
@@ -331,7 +332,9 @@ A guest's credential is a random id in an httpOnly cookie. Guests see each other
 
 Ask or act: Genie acts when the request names a dish, cuisine or restaurant, or gives constraints it can search with. It asks one question when the request has no subject ("something nice") or refers to something absent ("make it two" with an empty cart).
 
-Needs `GOOGLE_GENERATIVE_AI_API_KEY`. Without it `/api/chat` answers 503 and the page says so.
+Two more things are decided in code, not by the model: the gate for the second yes counts only a real `place_order` refusal in the history, and the reply language (English, Hinglish or Hindi) is detected from the user's own words (`replyLanguage` in `src/lib/genie/suggest.ts`).
+
+Model: Gemini (`GOOGLE_GENERATIVE_AI_API_KEY`) first; when a Gemini call fails, a free OpenRouter model (`OPENROUTER_API_KEY`) answers and Gemini rests for five minutes. Either key alone is enough. With neither, `/api/chat` answers 503 and the page says so.
 
 ## AI usage log
 
