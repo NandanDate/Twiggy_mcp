@@ -8,7 +8,7 @@ import { db, pool } from "@/db/client";
 import { users } from "@/db/schema";
 import { listOrders } from "@/lib/commerce/service";
 import { generateText } from "ai";
-import { genieInstructions, resetFallback, runGenie, withFallback } from "@/lib/genie/agent";
+import { genieInstructions, runGenie, withFallback } from "@/lib/genie/agent";
 import { CITIES } from "@/lib/profile";
 
 const created: string[] = [];
@@ -110,7 +110,6 @@ describe("model fallback", () => {
   const says = (text: string) => ({ content: [{ type: "text" as const, text }], finishReason: { unified: "stop" as const, raw: undefined }, usage, warnings: [] });
 
   it("answers from the backup when the primary fails, and rests the primary", async () => {
-    resetFallback();
     let primaryCalls = 0;
     const primary = new MockLanguageModelV4({
       doGenerate: async () => {
@@ -123,11 +122,16 @@ describe("model fallback", () => {
     expect((await generateText({ model, prompt: "hi", maxRetries: 0 })).text).toBe("from backup");
     expect((await generateText({ model, prompt: "hi", maxRetries: 0 })).text).toBe("from backup");
     expect(primaryCalls).toBe(1); // second call skipped the resting primary
-    resetFallback();
+  });
+
+  it("chains: when the first backup also fails, the second answers", async () => {
+    const dead = () => new MockLanguageModelV4({ doGenerate: async () => Promise.reject(new Error("quota exceeded")) });
+    const last = new MockLanguageModelV4({ doGenerate: async () => says("from second backup") });
+    const model = withFallback(dead(), withFallback(dead(), last) as Parameters<typeof withFallback>[0]);
+    expect((await generateText({ model, prompt: "hi", maxRetries: 0 })).text).toBe("from second backup");
   });
 
   it("uses the primary while it works", async () => {
-    resetFallback();
     const model = withFallback(new MockLanguageModelV4({ doGenerate: async () => says("from primary") }), new MockLanguageModelV4({ doGenerate: async () => says("from backup") }));
     expect((await generateText({ model, prompt: "hi", maxRetries: 0 })).text).toBe("from primary");
   });

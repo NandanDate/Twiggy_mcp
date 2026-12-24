@@ -21,35 +21,45 @@ export class GenieNotConfigured extends Error {}
 type Model = Extract<Parameters<typeof wrapLanguageModel>[0]["model"], { specificationVersion: "v4" }>;
 
 /**
- * Gemini first, a free OpenRouter model as backup. Either key alone is enough.
+ * Gemini first, then up to two OpenRouter keys as backups. Any one key alone is enough.
  * Keys are read under both spellings so a local .env.local written by hand still works.
+ * Built once per server instance, so "the primary is resting" is remembered across requests.
  */
 export function genieModel(): LanguageModel {
+  return (cached ??= buildModel());
+}
+let cached: LanguageModel | undefined;
+
+function buildModel(): LanguageModel {
   const geminiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
-  const backupKey = process.env.OPENROUTER_API_KEY || process.env.openrouter_api_key;
-  if (!geminiKey && !backupKey) throw new GenieNotConfigured("Genie has no model key. Set GOOGLE_GENERATIVE_AI_API_KEY or OPENROUTER_API_KEY.");
-  const backup = backupKey
-    ? (createOpenAICompatible({ name: "openrouter", baseURL: "https://openrouter.ai/api/v1", apiKey: backupKey }).chatModel(
-        process.env.GENIE_FALLBACK_MODEL || "nvidia/nemotron-3.5-lightning:free",
-      ) as Model)
-    : null;
-  if (!geminiKey) return backup!;
-  const primary = createGoogleGenerativeAI({ apiKey: geminiKey })(process.env.GENIE_MODEL || "gemini-3.5-flash-lite") as Model;
-  return withFallback(primary, backup, Number(process.env.GENIE_RPM) || 0);
+  const backupKeys = [process.env.OPENROUTER_API_KEY || process.env.openrouter_api_key, process.env.OPENROUTER_API_KEY_2].filter((k): k is string => !!k);
+  const models: Model[] = [
+    ...(geminiKey ? [createGoogleGenerativeAI({ apiKey: geminiKey })(process.env.GENIE_MODEL || "gemini-3.5-flash-lite") as Model] : []),
+    ...backupKeys.map(
+      (apiKey, i) =>
+        createOpenAICompatible({ name: `openrouter-${i + 1}`, baseURL: "https://openrouter.ai/api/v1", apiKey }).chatModel(
+          process.env.GENIE_FALLBACK_MODEL || "nvidia/nemotron-3.5-lightning:free",
+        ) as Model,
+    ),
+  ];
+  if (!models.length) throw new GenieNotConfigured("Genie has no model key. Set GOOGLE_GENERATIVE_AI_API_KEY or OPENROUTER_API_KEY.");
+  // Chain from the back: each model falls over to the chain behind it. Only Gemini is paced.
+  const rpm = geminiKey ? Number(process.env.GENIE_RPM) || 0 : 0;
+  return models.reduceRight<Model | null>((rest, model, i) => withFallback(model, rest, i === 0 ? rpm : 0) as Model, null)!;
 }
 
 const PRIMARY_REST_MS = 5 * 60_000;
-let nextSlot = 0;
-let primaryDownUntil = 0;
 
 /**
- * Paces calls to the primary model (GENIE_RPM, for a small per-minute quota) and, when a backup exists,
+ * Paces calls to the primary model (rpm, for a small per-minute quota) and, when a backup exists,
  * answers from it whenever the primary fails. After a failure the primary rests for five minutes, so an
  * exhausted daily quota costs one failed call, not one per step.
  * ponytail: any primary error switches over, not only quota errors; pacing and the rest timer are per server instance.
  */
 export function withFallback(primary: Model, backup: Model | null, rpm = 0): LanguageModel {
   if (!backup && !rpm) return primary;
+  let nextSlot = 0;
+  let primaryDownUntil = 0;
   const run = async <T>(viaPrimary: () => PromiseLike<T>, viaBackup: (() => PromiseLike<T>) | null): Promise<T> => {
     if (viaBackup && Date.now() < primaryDownUntil) return viaBackup();
     if (rpm) {
@@ -74,8 +84,6 @@ export function withFallback(primary: Model, backup: Model | null, rpm = 0): Lan
     },
   });
 }
-/** For tests: forget that the primary failed. */
-export const resetFallback = () => void (primaryDownUntil = 0);
 
 // Two retries ride out a per-minute limit. More than that only delays the answer when a daily quota is gone,
 // and the request has 60 seconds in all.

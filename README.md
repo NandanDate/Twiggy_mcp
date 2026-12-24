@@ -179,7 +179,7 @@ See [.env.example](.env.example). Real values live only in `.env.local` (git-ign
 | `SESSION_SECRET` | Signs session cookies. At least 32 characters: `openssl rand -base64 32` |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Gemini key for Genie and evals (Phase 4) |
 | `GENIE_MODEL` | Gemini model id |
-| `OPENROUTER_API_KEY`, `GENIE_FALLBACK_MODEL` | Optional backup: a free OpenRouter model (default `nvidia/nemotron-3.5-lightning:free`) answers when a Gemini call fails. Either key alone is enough to run Genie |
+| `OPENROUTER_API_KEY`, `OPENROUTER_API_KEY_2`, `GENIE_FALLBACK_MODEL` | Optional backup: a free OpenRouter model (default `nvidia/nemotron-3.5-lightning:free`) answers when a Gemini call fails. Either key alone is enough to run Genie |
 | `GENIE_RPM` | Optional: spaces Gemini calls out for a small per-minute quota |
 | `SIM_SPEED` | Order simulator speed multiplier |
 
@@ -334,7 +334,7 @@ Ask or act: Genie acts when the request names a dish, cuisine or restaurant, or 
 
 Two more things are decided in code, not by the model: the gate for the second yes counts only a real `place_order` refusal in the history, and the reply language (English, Hinglish or Hindi) is detected from the user's own words (`replyLanguage` in `src/lib/genie/suggest.ts`).
 
-Model: Gemini (`GOOGLE_GENERATIVE_AI_API_KEY`) first; when a Gemini call fails, a free OpenRouter model (`OPENROUTER_API_KEY`) answers and Gemini rests for five minutes. Either key alone is enough. With neither, `/api/chat` answers 503 and the page says so.
+Model: Gemini (`GOOGLE_GENERATIVE_AI_API_KEY`) first; when a Gemini call fails, a free OpenRouter model (`OPENROUTER_API_KEY`, then the optional `OPENROUTER_API_KEY_2`) answers and the failed model rests for five minutes. Any one key alone is enough. With neither, `/api/chat` answers 503 and the page says so.
 
 ## AI usage log
 
