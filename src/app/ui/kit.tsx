@@ -1,4 +1,5 @@
 // Design-system primitives. No hooks here, so both server and client components can use them.
+import Image from "next/image";
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
@@ -157,6 +158,51 @@ export const foodEmoji = (name: string) => FOOD.find(([re]) => re.test(name))?.[
 export const cuisineEmoji = (cuisine: string) => CUISINE[cuisine] ?? "🍽️";
 
 /** Round "plate" holding a food emoji. Decorative: the name is always next to it. */
+/* ---------- Food photos ---------- */
+
+// One photo per base dish name in public/food (see CREDITS.md there). "Masala Dosa (Large)" uses masala-dosa.jpg.
+export const foodImage = (dish: string) => `/food/${dish.replace(/\s*\(.*\)$/, "").trim().toLowerCase().replace(/\s+/g, "-")}.jpg`;
+
+const CUISINE_DISH: Record<string, string> = {
+  "South Indian": "Masala Dosa",
+  Chinese: "Veg Hakka Noodles",
+  "Street Food": "Pani Puri",
+  Healthy: "Quinoa Salad",
+  "North Indian": "Paneer Butter Masala",
+  Seafood: "Prawn Curry",
+  Biryani: "Hyderabadi Chicken Biryani",
+  Desserts: "Gulab Jamun",
+};
+export const cuisineImage = (cuisine: string) => foodImage(CUISINE_DISH[cuisine] ?? "Veg Thali");
+
+/** A cropped food photo that fills its box. Give the box a size or an aspect ratio through className. */
+export function Photo({ dish, src, sizes = "320px", className, zoom = true }: { dish?: string; src?: string; sizes?: string; className?: string; zoom?: boolean }) {
+  return (
+    <span className={cx("relative block shrink-0 overflow-hidden bg-brand-tint", className)}>
+      <Image
+        src={src ?? foodImage(dish ?? "Veg Thali")}
+        alt=""
+        fill
+        sizes={sizes}
+        className={cx("object-cover", zoom && "transition-transform duration-500 group-hover:scale-110")}
+      />
+    </span>
+  );
+}
+
+/** Rating as a filled green pill, the way food apps show it. */
+export function Stars({ value, className }: { value: number; className?: string }) {
+  return (
+    <span className={cx("inline-flex items-center gap-1 rounded-lg bg-veg px-1.5 py-0.5 text-[12px] font-extrabold tabular-nums text-white", className)}>
+      <span className="sr-only">Rated</span>
+      {value.toFixed(1)}
+      <svg viewBox="0 0 12 12" aria-hidden className="size-2.5">
+        <path fill="currentColor" d="m6 .8 1.6 3.3 3.6.5-2.6 2.5.6 3.6L6 9 2.8 10.7l.6-3.6L.8 4.6l3.6-.5z" />
+      </svg>
+    </span>
+  );
+}
+
 export function Plate({ emoji, className }: { emoji: string; className?: string }) {
   return (
     <span

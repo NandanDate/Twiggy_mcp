@@ -17,9 +17,10 @@
   --color-paper: #ffffff;
   --color-ground: #faf5f3;
   --color-rule: #eee3df;
-  --color-brand: #e0242b;
-  --color-brand-deep: #b0141c;
-  --color-brand-tint: #ffeceb;
+  --color-brand: #f0414f;
+  --color-brand-light: #ff7a62;
+  --color-brand-deep: #d32a41;
+  --color-brand-tint: #fff0ee;
   --color-sun: #ffb424;
   --color-sun-tint: #fff3d6;
   --color-veg: #0b7a36;
@@ -34,7 +35,7 @@
   --radius-ctl: 13px;
   --shadow-soft: 0 1px 2px rgb(80 20 20 / 0.04), 0 10px 30px -12px rgb(80 20 20 / 0.12);
   --shadow-lift: 0 2px 4px rgb(80 20 20 / 0.05), 0 22px 44px -16px rgb(80 20 20 / 0.22);
-  --shadow-glow: 0 10px 22px -8px rgb(224 36 43 / 0.55);
+  --shadow-glow: 0 10px 22px -8px rgb(240 65 79 / 0.5);
 
   --animate-rise: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-float: float 6s ease-in-out infinite;
@@ -144,9 +145,13 @@
 /* Red brand surface used by the banner and the sign-in panel. */
 .brand-surface {
   background:
-    radial-gradient(60% 80% at 100% 0%, rgb(255 255 255 / 0.16), transparent 60%),
-    radial-gradient(50% 70% at 0% 100%, rgb(110 8 14 / 0.55), transparent 65%),
-    linear-gradient(135deg, var(--color-brand) 0%, var(--color-brand-deep) 100%);
+    radial-gradient(70% 90% at 100% 0%, rgb(255 214 170 / 0.45), transparent 60%),
+    radial-gradient(60% 80% at 0% 100%, rgb(214 36 84 / 0.5), transparent 65%),
+    linear-gradient(135deg, var(--color-brand-light) 0%, var(--color-brand) 55%, #e6335f 100%);
+}
+/* Every solid brand fill (buttons, active chips, avatars, progress) is a soft coral-to-red gradient, not a flat dark red. */
+.bg-brand {
+  background-image: linear-gradient(135deg, var(--color-brand-light) 0%, var(--color-brand) 60%, #e6335f 100%);
 }
 .brand-surface :focus-visible {
   outline-color: #fff;

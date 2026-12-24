@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ButtonLink, cuisineEmoji, cx, foodEmoji, FoodMark, Icon, Panel, Plate, Rating, Tag } from "@/app/ui/kit";
+import { ButtonLink, cuisineImage, cx, FoodMark, Icon, Panel, Photo, Plate, Stars, Tag } from "@/app/ui/kit";
 import { FloatingPlates, OrderDemo } from "@/app/ui/scene";
 import { CartButton } from "@/app/ui/cart";
+import { CartPanel } from "@/app/ui/cart-panel";
 import { AppShell, Avatar } from "@/app/ui/shell";
 import { sessionUser } from "@/lib/auth/users";
 import { cuisinesIn, popularDishes, restaurantsIn } from "@/lib/commerce/browse";
@@ -107,54 +108,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             </ul>
           </Panel>
 
-          <Panel title="Your order" aside={cart?.restaurant?.name} className="animate-rise [animation-delay:100ms]">
-            {cart && cart.items.length > 0 ? (
-              <>
-                <ul className="space-y-3">
-                  {cart.items.map((i) => (
-                    <li key={i.dish_id} className="flex items-center gap-3">
-                      <Plate emoji={foodEmoji(i.name)} className="size-11 text-xl" />
-                      <div className="min-w-0 grow">
-                        <p className="truncate text-sm font-bold">{i.name}</p>
-                        <p className="text-[12px] tabular-nums text-ink-3">
-                          {rupees(i.price)} × {i.quantity}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <CartButton dishId={i.dish_id} name={i.name} quantity={-1} small />
-                        <span className="w-5 text-center text-sm font-extrabold tabular-nums">{i.quantity}</span>
-                        <CartButton dishId={i.dish_id} name={i.name} small />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                {cart.warnings.map((w) => (
-                  <p key={w} className="mt-3 rounded-xl bg-sun-tint px-3 py-2 text-[12px] font-semibold leading-4 text-[#7a4b00]">
-                    {w.replace(/ Ask the user.*$/, "")}
-                  </p>
-                ))}
-                <dl className="mt-4 space-y-1.5 border-t border-dashed border-rule pt-4 text-sm">
-                  <div className="flex justify-between">
-                    <dt className="text-ink-3">Delivery time</dt>
-                    <dd className="font-bold tabular-nums">{cart.eta_minutes} min</dd>
-                  </div>
-                  <div className="flex items-baseline justify-between">
-                    <dt className="text-ink-3">Total</dt>
-                    <dd className="font-display text-xl font-extrabold tabular-nums">{rupees(cart.total)}</dd>
-                  </div>
-                </dl>
-                <p className="mt-3 text-[12px] leading-4 text-ink-3">
-                  Ask Genie to preview and place it. Nothing is ordered without your yes.
-                </p>
-              </>
-            ) : (
-              <div className="flex flex-col items-center rounded-2xl bg-ground px-4 py-7 text-center">
-                <Plate emoji="🛍️" className="animate-float size-16 text-3xl" />
-                <p className="mt-3 font-display text-base font-extrabold">Your cart is empty</p>
-                <p className="mt-1 text-[13px] leading-5 text-ink-3">Tap + on a dish. Your food rules are checked on every add.</p>
-              </div>
-            )}
-          </Panel>
+          <CartPanel cart={cart} />
         </>
       ) : (
         <div className="animate-rise">
@@ -257,7 +211,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                 aria-current={c === city ? "true" : undefined}
                 className={cx(
                   "rounded-full px-3.5 py-2 text-[13px] font-bold transition-colors",
-                  c === city ? "bg-ink text-white" : "bg-paper text-ink-2 shadow-soft hover:bg-brand-tint hover:text-brand-deep",
+                  c === city ? "bg-brand text-white shadow-glow" : "bg-paper text-ink-2 shadow-soft hover:bg-brand-tint hover:text-brand-deep",
                 )}
               >
                 {c}
@@ -266,7 +220,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           </nav>
         </SectionHead>
         <h2 id="cat" className="sr-only">Cuisines</h2>
-        <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 min-[1700px]:grid-cols-6">
+        <div className="-mx-4 flex gap-5 overflow-x-auto px-4 pb-3 pt-1 sm:mx-0 sm:gap-x-6 sm:px-1">
           {[{ cuisine: "", count: cuisines.reduce((n, c) => n + c.count, 0) }, ...cuisines].map((c, i) => {
             const on = (cuisine ?? "") === c.cuisine;
             return (
@@ -276,15 +230,17 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                 scroll={false}
                 aria-current={on ? "true" : undefined}
                 style={stagger(i)}
-                className={cx(
-                  "animate-rise group flex w-28 shrink-0 flex-col items-center rounded-box border p-4 text-center transition-[transform,box-shadow,border-color,background-color] duration-200 hover:-translate-y-1 hover:shadow-lift sm:w-auto",
-                  on ? "border-brand bg-brand-tint shadow-soft" : "border-rule bg-paper shadow-soft",
-                )}
+                className="animate-rise group flex w-24 shrink-0 flex-col items-center text-center"
               >
-                <span aria-hidden className="text-4xl transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110">
-                  {c.cuisine ? cuisineEmoji(c.cuisine) : "🍽️"}
-                </span>
-                <span className="mt-2 text-sm font-extrabold">{c.cuisine || "All"}</span>
+                <Photo
+                  src={cuisineImage(c.cuisine)}
+                  sizes="112px"
+                  className={cx(
+                    "size-24 rounded-full shadow-lift ring-offset-2 ring-offset-ground transition-[box-shadow,transform] duration-300 group-hover:-translate-y-1",
+                    on ? "ring-[3px] ring-brand" : "ring-0",
+                  )}
+                />
+                <span className={cx("mt-2.5 text-sm font-extrabold", on && "text-brand-deep")}>{c.cuisine || "All"}</span>
                 <span className="text-[12px] text-ink-3">{c.count} places</span>
               </Link>
             );
@@ -299,44 +255,44 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             title={q ? `Dishes matching “${q}”` : "Popular dishes"}
             note={`Best rated at open restaurants${cuisine ? `, ${cuisine}` : ""}`}
           />
-          <ul className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-4 xl:grid-cols-3">
             {dishes.map((d, i) => (
               <li
                 key={d.id}
                 style={stagger(i)}
-                className="animate-rise group flex gap-4 rounded-box border border-rule bg-paper p-4 shadow-soft transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-lift"
+                className="animate-rise group relative flex flex-col overflow-hidden rounded-box bg-paper shadow-soft transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-lift"
               >
-                <Plate emoji={foodEmoji(d.name)} className="size-20 text-[2.6rem] transition-transform duration-300 group-hover:rotate-6 group-hover:scale-105" />
-                <div className="flex min-w-0 grow flex-col">
-                  <div className="flex items-center gap-2">
-                    <Rating value={d.rating} />
-                    <span className="flex items-center gap-1 text-[12px] text-ink-3">
-                      <Icon name="clock" className="size-3.5" /> {d.prepMinutes} min prep
-                    </span>
-                  </div>
-                  <p className="mt-1.5 flex items-center gap-1.5 text-[15px] font-extrabold">
-                    <FoodMark kind={d.vegType} className="!size-3.5" />
-                    <span className="truncate">{d.name}</span>
-                  </p>
-                  <p className="truncate text-[13px] text-ink-3">{d.restaurant}</p>
-                  <div className="mt-auto flex items-center justify-between pt-2">
-                    <span className="font-display text-lg font-extrabold tabular-nums">{rupees(d.price)}</span>
-{user ? (
-                      <CartButton
-                        dishId={d.id}
-                        name={d.name}
-                        blocked={blockedReasons(user, d).map((r) => r.message).join(" ") || undefined}
-                      />
+                <div className="relative">
+                  <Photo dish={d.name} sizes="(min-width: 1280px) 320px, 50vw" className="aspect-[4/3] w-full" />
+                  <span className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/65 to-transparent" />
+                  <span className="absolute bottom-2.5 left-3 font-display text-xl font-extrabold tabular-nums text-white drop-shadow">{rupees(d.price)}</span>
+                  <Stars value={d.rating} className="absolute left-3 top-3 shadow-soft" />
+                  <span className="absolute -bottom-4 right-3 z-10">
+                    {user ? (
+                      <CartButton dishId={d.id} name={d.name} label blocked={blockedReasons(user, d).map((r) => r.message).join(" ") || undefined} />
                     ) : (
                       <Link
                         href="/login"
                         aria-label={`Log in to add ${d.name}`}
-                        className="grid size-9 place-items-center rounded-xl bg-brand text-white shadow-glow transition-transform hover:scale-110"
+                        className="flex h-9 items-center gap-1 rounded-xl border border-brand/30 bg-paper px-5 text-[13px] font-extrabold uppercase tracking-wide text-brand-deep shadow-lift transition-transform hover:scale-105"
                       >
-                        <Icon name="plus" className="size-[18px]" />
+                        Add <Icon name="plus" className="size-4" />
                       </Link>
                     )}
-                  </div>
+                  </span>
+                </div>
+                <div className="px-3.5 pb-3.5 pt-6">
+                  <p className="flex items-center gap-1.5 text-[15px] font-extrabold">
+                    <FoodMark kind={d.vegType} className="!size-3.5" />
+                    <span className="truncate">{d.name}</span>
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1.5 truncate text-[13px] text-ink-3">
+                    <span className="truncate">{d.restaurant}</span>
+                    <span aria-hidden>·</span>
+                    <span className="flex shrink-0 items-center gap-1">
+                      <Icon name="clock" className="size-3.5" /> {d.prepMinutes} min
+                    </span>
+                  </p>
                 </div>
               </li>
             ))}
@@ -368,50 +324,34 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             <p className="mt-1 text-sm text-ink-3">Try another dish, cuisine or city.</p>
           </div>
         ) : (
-          <ul className="grid gap-4 md:grid-cols-2">
+          <ul className="grid gap-x-5 gap-y-7 sm:grid-cols-2 xl:grid-cols-3">
             {shown.map((r, i) => (
-              <li
-                key={r.id}
-                style={stagger(i)}
-                className={cx(
-                  "animate-rise rounded-box border border-rule bg-paper p-5 shadow-soft transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-lift",
-                  !r.isOpen && "opacity-70",
-                )}
-              >
-                <div className="flex items-start gap-3.5">
-                  <Plate emoji={cuisineEmoji(r.cuisine)} className="size-14 text-3xl" />
-                  <div className="min-w-0 grow">
-                    <h3 className="truncate text-[17px] font-extrabold tracking-[-0.01em]">{r.name}</h3>
-                    <p className="truncate text-[13px] text-ink-3">
-                      {r.cuisine} · <span aria-label={`Price band ${r.priceBand} of 4`}>{"₹".repeat(r.priceBand)}</span> · from{" "}
-                      {rupees(r.fromPrice)}
+              <li key={r.id} style={stagger(i)} className="animate-rise">
+                <Link href={`/restaurant/${r.id}`} className="group block transition-transform duration-300 hover:-translate-y-1">
+                  <div className={cx("relative overflow-hidden rounded-box shadow-soft transition-shadow duration-300 group-hover:shadow-lift", !r.isOpen && "grayscale")}>
+                    <Photo dish={r.top[0]?.name} sizes="(min-width: 1280px) 360px, (min-width: 640px) 50vw, 100vw" className="aspect-[16/10] w-full" />
+                    <span className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/75 to-transparent" />
+                    <span className="absolute bottom-3 left-3.5 font-display text-lg font-extrabold uppercase tracking-tight text-white drop-shadow">
+                      {r.isOpen ? `Items from ${rupees(r.fromPrice)}` : "Closed now"}
+                    </span>
+                    {r.vegShare === 1 && <span className="absolute left-3 top-3 rounded-lg bg-veg px-2 py-1 text-[11px] font-extrabold uppercase tracking-wide text-white">Pure veg</span>}
+                  </div>
+                  <div className="px-1 pt-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="truncate text-[17px] font-extrabold tracking-[-0.01em]">{r.name}</h3>
+                      <Stars value={r.rating} className="mt-0.5 shrink-0" />
+                    </div>
+                    <p className="mt-0.5 flex items-center justify-between gap-3 text-[13px] text-ink-2">
+                      <span className="truncate">
+                        {r.cuisine} · <span aria-label={`Price band ${r.priceBand} of 4`}>{"₹".repeat(r.priceBand)}</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1 text-ink-3">
+                        <Icon name="clock" className="size-3.5" /> {r.openHours.replace("-", " to ")}
+                      </span>
                     </p>
+                    <p className="mt-0.5 truncate text-[13px] text-ink-3">{r.top.map((d) => d.name.replace(/\s*\(.*\)$/, "")).filter((n, k, all) => all.indexOf(n) === k).join(", ")}</p>
                   </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1.5">
-                    <Rating value={r.rating} />
-                    <Tag tone={r.isOpen ? "ok" : "danger"}>{r.isOpen ? "Open" : "Closed"}</Tag>
-                  </div>
-                </div>
-
-                <ul className="mt-4 space-y-2 rounded-2xl bg-ground p-3.5 text-sm">
-                  {r.top.map((d) => (
-                    <li key={d.name} className="flex items-center gap-2">
-                      <FoodMark kind={d.vegType} className="!size-3.5" />
-                      <span className="min-w-0 grow truncate">{d.name}</span>
-                      <span className="font-bold tabular-nums">{rupees(d.price)}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="mt-4 flex items-center gap-3 text-[12px] text-ink-3">
-                  <span className="flex items-center gap-1">
-                    <Icon name="clock" className="size-3.5" /> {r.openHours.replace("-", " to ")}
-                  </span>
-                  <span className="ml-auto whitespace-nowrap">{Math.round(r.vegShare * 100)}% veg</span>
-                  <span aria-hidden className="h-1.5 w-16 overflow-hidden rounded-full bg-rule">
-                    <span className="block h-full rounded-full bg-veg" style={{ width: `${Math.round(r.vegShare * 100)}%` }} />
-                  </span>
-                </div>
+                </Link>
               </li>
             ))}
           </ul>

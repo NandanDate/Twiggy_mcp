@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   description: "Order food from any AI assistant, over MCP.",
 };
 
-export const viewport: Viewport = { themeColor: "#e0242b" };
+export const viewport: Viewport = { themeColor: "#f0414f" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -1,5 +1,5 @@
 // Illustrations built from the product itself: a real example order and floating food plates.
-import { cx, FoodMark, Icon, Plate } from "@/app/ui/kit";
+import { cx, FoodMark, Icon, Plate, Photo } from "@/app/ui/kit";
 
 /**
  * One Genie order, played as a short sequence. Uses real catalogue rows
@@ -110,22 +110,22 @@ export function GenieScene() {
 /** Loose floating plates for the home banner. */
 export function FloatingPlates() {
   const plates = [
-    { emoji: "🍛", cls: "right-[30%] top-[10%] size-20 text-4xl", delay: "0s", tilt: "-7deg" },
-    { emoji: "🥗", cls: "right-[6%] top-[4%] size-16 text-3xl", delay: "-1.5s", tilt: "6deg" },
-    { emoji: "🍜", cls: "right-[14%] top-[42%] size-24 text-5xl", delay: "-3s", tilt: "4deg" },
-    { emoji: "🍰", cls: "right-[36%] bottom-[6%] size-16 text-3xl", delay: "-4.5s", tilt: "-5deg" },
-    { emoji: "🌯", cls: "right-[2%] bottom-[10%] size-[4.5rem] text-4xl", delay: "-2.2s", tilt: "8deg" },
+    { dish: "Hyderabadi Chicken Biryani", cls: "right-[30%] top-[8%] size-28", delay: "0s", tilt: "-7deg" },
+    { dish: "Masala Dosa", cls: "right-[4%] top-[4%] size-24", delay: "-1.5s", tilt: "6deg" },
+    { dish: "Paneer Butter Masala", cls: "right-[12%] top-[38%] size-36", delay: "-3s", tilt: "4deg" },
+    { dish: "Gulab Jamun", cls: "right-[38%] bottom-[6%] size-24", delay: "-4.5s", tilt: "-5deg" },
+    { dish: "Pav Bhaji", cls: "right-[1%] bottom-[8%] size-28", delay: "-2.2s", tilt: "8deg" },
   ];
   return (
     <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 hidden w-[46%] md:block">
-      <div className="animate-drift absolute right-[10%] top-[10%] size-56 rounded-full bg-white/10" />
+      <div className="animate-drift absolute right-[10%] top-[10%] size-64 rounded-full bg-white/15" />
       {plates.map((p) => (
         <span
-          key={p.emoji}
-          className={cx("animate-float absolute grid place-items-center rounded-full bg-white shadow-lift ring-8 ring-white/15", p.cls)}
+          key={p.dish}
+          className={cx("animate-float absolute rounded-full shadow-lift ring-4 ring-white", p.cls)}
           style={{ animationDelay: p.delay, ["--tilt" as string]: p.tilt }}
         >
-          {p.emoji}
+          <Photo dish={p.dish} sizes="160px" zoom={false} className="size-full rounded-full" />
         </span>
       ))}
     </div>

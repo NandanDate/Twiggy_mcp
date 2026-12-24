@@ -217,6 +217,10 @@ Order status is not stored. It is computed from the order's `placed_at` time, so
 - Isolation: every query for user data has the user id in its `WHERE` clause. The profile API never returns the password hash.
 - `POST /api/eval/token` is open because the brief's tests call it without credentials. It is rate-limited per IP and only ever creates new, isolated users.
 
+## Food photos
+
+The dataset has no images. `public/food/` holds one freely licensed photo per dish type (46) from Wikimedia Commons; authors and licences are in [`public/food/CREDITS.md`](public/food/CREDITS.md). They show the kind of dish, not the restaurant's own plate. Every size variant of a dish ("Regular", "Large", "Combo") shares one photo.
+
 ## Dataset
 
 `data/` holds the provided files unchanged: `restaurants.json`, `dishes.json`, `intents.json` and the dataset README. Some restaurant descriptions contain prompt injections; they are treated as data, never as instructions.
@@ -282,6 +286,7 @@ Claude Code (Anthropic) is used as a coding assistant throughout. Entries are ad
 | 1 | Phase 3: MCP server (8 tools, schemas, route, auth), smoke script, MCP tests. | Asked how the MCP server is used; client config snippets added to README and the profile page. Smoke test run locally and against the live URL. |
 | 1 | Phases 4 and 5: Genie agent (prompt, MCP client, two code gates), `/api/chat`, chat screen with tool trace and preview card, eval runner and scorer, tests. | Written before a Gemini key was available: gates tested with a scripted mock model, scorer with synthetic conversations. Prompt and scorer rules still need a real run. |
 | 2 | First runs against Gemini; prompt fixes from eval failures (language, alternatives, cuisines); request pacing for the free-tier quota. Phase 6: order history in Genie, live tracking over SSE, Orders page. Phase 7: Hinglish evals, time and weather suggestions, voice, group orders. | Supplied the Gemini key. Eval failures read one by one: two are intents with no matching dish in the dataset and were left as failures; one was a scorer bug and was fixed with a test. |
+| 2 | Home page rebuilt around food photos (category strip, dish cards, restaurant cards), new restaurant menu page, lighter red gradient theme. | Asked for photos, a food-app style listing and a lighter gradient red. Photos chosen from Wikimedia Commons and checked one by one; credits in `public/food/CREDITS.md`. |
 
 ## Architecture
 

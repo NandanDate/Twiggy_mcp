@@ -123,6 +123,6 @@ export async function cartEdit(_prev: FormState, form: FormData): Promise<FormSt
     }
     throw e;
   }
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return undefined;
 }

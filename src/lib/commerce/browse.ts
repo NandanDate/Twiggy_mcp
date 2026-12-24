@@ -81,3 +81,21 @@ export async function cuisinesIn(city: string): Promise<{ cuisine: string; count
   `);
   return rows;
 }
+
+export type MenuDish = PopularDish;
+export type MenuRestaurant = Omit<BrowseRestaurant, "top" | "fromPrice" | "vegShare"> & { city: string };
+
+/** One restaurant and its whole menu, best rated first. Null when the id is unknown. The description stays unselected. */
+export async function restaurantMenu(id: string): Promise<{ restaurant: MenuRestaurant; dishes: MenuDish[] } | null> {
+  const { rows: found } = await db.execute<MenuRestaurant>(sql`
+    select id, name, cuisine, city, rating, open_hours as "openHours", is_open as "isOpen", price_band as "priceBand"
+    from restaurants where id = ${id.toUpperCase()}
+  `);
+  if (!found[0]) return null;
+  const { rows } = await db.execute<MenuDish>(sql`
+    select d.id, d.name, d.veg_type as "vegType", d.price, d.rating, d.spice_level as "spiceLevel",
+           d.prep_minutes as "prepMinutes", ${found[0].name} as restaurant, d.jain_friendly as "jainFriendly", d.allergens
+    from dishes d where d.restaurant_id = ${found[0].id} order by d.rating desc, d.id
+  `);
+  return { restaurant: found[0], dishes: rows };
+}
