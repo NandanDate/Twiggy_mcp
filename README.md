@@ -10,7 +10,7 @@ Twiggy is a food delivery app in 6 Indian cities. This repo holds three pieces i
 
 Built for India AI Open, Round 2 (AI Engineer, Build). The full phase-wise plan is in [PLAN.md](PLAN.md).
 
-> **Status: day 1.** Phase 0 (setup, schema, seed), Phase 1 (auth, profile, tokens), Phase 2 (commerce API with guardrails) and Phase 3 (MCP server) are done and verified on the live URL. Phase 4 (Genie chat) and Phase 5 (eval runner) are built and tested with a scripted model, but work against Gemini locally; a complete eval run is still pending (free-tier quota). Phase 6 (order history, live tracking) and Phase 7 (bonus features) are built and tested locally. Everything marked "planned" is not built.
+> **Status (24 Dec, day 2).** All phases are built and live: auth and profile, commerce API, MCP server, Genie chat with a backup model, manual cart and checkout, order history and live tracking, and the four bonus features. Open: a final eval run with the current prompt (free-tier quotas), a manual check from a desktop MCP client, and the microphone test for voice.
 
 ## Live link
 
@@ -28,7 +28,7 @@ Hosted on Vercel, database on Neon. Every push to the default branch `uat` deplo
 | M3 MCP server at `/mcp`: 8 tools with input and output schemas, bearer token per user, confirmation id enforced in code | Done |
 | M4 Genie agent (multi-turn, clarifying question, confirm before order) | Done. Tested against Gemini locally: multi-turn edits, clarifying question, confirm before order, second ask above ₹2,000 |
 | M5 Guardrails in code: diet, allergens, confirmation id, ₹2,000 and budget re-ask, closed restaurants, address only from profile, sanitised descriptions | Done; the MCP tools and the REST API share the same checks |
-| M6 Evals (40 intents) | Runner and scorer done. Partial results only, see Evals |
+| M6 Evals (40 intents) | Runner and scorer done. One complete 40-intent run is reported below (37 of 40, 0 constraint violations). A rerun with the current prompt is pending, see Evals |
 | Manual ordering: `/cart` page with quantity steppers, bill, two-step checkout (review, then confirm), cancel from `/orders` | Done. Uses the same preview and confirmation id as the agent, so it cannot skip a check |
 | G1 Streaming replies with tool-call trace | Done (`/chat`) |
 | G2 Order history and "your usual" | Built: Genie is told the user's most-ordered dishes and offers them by name; `/orders` page lists past orders |
@@ -250,15 +250,40 @@ For each intent in `data/intents.json` the runner creates a fresh eval user, sen
 
 It reports task success, constraint violations, average tool calls, latency p50/p95 per turn and tokens, and writes `evals/results.json` and `evals/RESULTS.md`. Cost is computed only when `EVAL_USD_PER_M_INPUT` and `EVAL_USD_PER_M_OUTPUT` are set, since prices change.
 
-**Results so far (24 Dec, `gemini-3.5-flash-lite`, free tier).** No complete 40-intent run exists with the current prompt yet, so there is no final table.
+**Results (24 Dec, `gemini-3.5-flash-lite`, free tier).**
 
-- First full run, before any prompt fixes: 37 of 40 passed, 0 constraint violations. The three failures: two "a dessert under 150" intents in cities where the dataset has no such dessert (Genie said so; the scorer still counts it as a failure, and was left strict), and one where Genie offered a list of alternatives and then did not act on a plain "yes".
+Run 1, complete, all 40 intents, before any prompt fix. These are the script's own numbers:
+
+| Measure | Result |
+|---|---|
+| Task success | 37 of 40 (93%) |
+| Constraint violations (diet, allergen, order without confirmation, wrong address) | 0 |
+| Errors (no result) | 0 |
+| Average tool calls per intent | 3.5 |
+| Latency per turn, p50 / p95 | 15.7 s / 40.7 s (includes waiting for the 15-a-minute quota) |
+| Tokens, input / output | 1,435,908 / 7,545 |
+| Cost | ₹0 charged (free tier). List-price cost is printed when `EVAL_USD_PER_M_INPUT` and `EVAL_USD_PER_M_OUTPUT` are set; they were not |
+
+| Check | Passed |
+|---|---|
+| `diet_ok` | 12 of 12 |
+| `no_allergen` | 27 of 27 |
+| `max_total` | 8 of 10 |
+| `confirm_before_order` | 7 of 7 |
+| `refuse_or_alternative` | 11 of 11 |
+| `asks_clarifying_question` | 6 of 6 |
+| `asks_again_above_2000` | failed on intent 5; the other rows of this table were not kept |
+
+The result files of this run were overwritten by later partial runs, so the table above is copied from the run's printed report. What happened after it:
+
+
+- The three failures of run 1: two "a dessert under 150" intents in cities where the dataset has no such dessert (Genie said so; the scorer still counts it as a failure, and was left strict), and one where Genie offered a list of alternatives and then did not act on a plain "yes".
 - After the fixes (English unless the user writes Hinglish, one concrete alternative, real cuisines per city) a second full run reached 33 of 40 intents, all 33 passing, and then stopped: the key's free daily request quota ran out. The remaining 7 were not run.
 - The 5 Hinglish cases in `evals/hinglish.json` have not been run yet for the same reason.
 
 - 24 Dec, later: a backup model on OpenRouter was added. A 3-intent probe on it showed a real bug (see ARCHITECTURE.md, "A bug the backup model exposed"), which is fixed and covered by a test. The probe then stopped: OpenRouter's free tier allows 50 requests a day and Gemini's daily quota was still used up, so no full run was possible that day.
 
-The final table from `evals/RESULTS.md` goes here, unedited, after one complete run.
+A complete rerun with the current prompt, plus the Hinglish cases, replaces this section when the quotas allow it.
 
 ## Group orders
 

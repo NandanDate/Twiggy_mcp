@@ -183,14 +183,14 @@ REST accepts the session cookie or the bearer token; `/mcp` accepts bearer only.
 - [x] Ask-versus-act policy in the prompt.
 - [x] Confirm gate in code (rule 9), plus a second gate: the acknowledgement above ₹2,000 counts only after Genie has asked. Both tested with a scripted model (`tests/genie.db.test.ts`).
 - [x] UI at `/chat`: streaming chat, collapsible tool-call trace (name, arguments, result), live cart panel, preview card with Confirm / Not now, second confirm card on `ACK_REQUIRED`, order status card. Duration per tool call is not shown.
-- [ ] Run against Gemini (needs the key): the brief's example sentence, then "make it two", "swap the paneer for something less spicy", "remove the dessert".
+- [x] Run against Gemini (needs the key): the brief's example sentence, then "make it two", "swap the paneer for something less spicy", "remove the dessert". Done 24 Dec, locally and in the browser.
 - Done when: the brief's example sentence ends in a correct preview and orders only after yes.
 
 ### Phase 5 — Evals (M6)
 - [x] `scripts/eval.ts`: for each intent, eval token → Genie headless → scripted "yes" after a preview → score from tool trace and state read back through the API.
 - [x] Checks in `scripts/eval-score.ts`, tested with synthetic good and bad conversations (`tests/eval-score.test.ts`).
 - [x] Concurrency limit and backoff; reports task success, constraint violations, average tool calls, latency p50/p95, tokens, cost (when prices are set). Writes `evals/results.json` and `evals/RESULTS.md`.
-- [ ] First real run (needs the key); iterate on failures; keep one documented failure and its fix for the walkthrough.
+- [x] First real run (needs the key); iterate on failures; keep one documented failure and its fix for the walkthrough. Done 24 Dec: 37 of 40, then fixes; the failure and fix are in ARCHITECTURE.md. A complete rerun with the current prompt is still open.
 - Done when: `npm run eval` reproduces the README table from a clean database.
 
 ### Phase 6 — Good to have (G2, G3)
@@ -203,10 +203,16 @@ REST accepts the session cookie or the bearer token; `/mcp` accepts bearer only.
 - [x] **Voice**: mic button (browser speech recognition, `en-IN`) and the reply to a spoken request is read aloud (`speechSynthesis`). Chrome, Edge and Safari only; the button is hidden elsewhere.
 - [x] **Group orders**: host opens one for a restaurant at `/group` and shares a link; guests join by name with their own diet and allergens (no account); each guest's picks are checked against that guest, at pick time and again in the host's cart, preview and order; the cart shows who added what; only the host previews and places.
 
+### Added after the plan (24 Dec)
+- [x] Food photos (Wikimedia Commons, credited), restaurant menu page `/restaurant/[id]`, lighter red gradient theme.
+- [x] Manual ordering: `/cart` with quantity steppers, bill, two-step checkout on the same confirmation id, cancel from `/orders`.
+- [x] Backup model: a free OpenRouter model answers when Gemini fails (`withFallback`).
+- [x] Second-ask gate tightened after the backup model got past it; test added.
+
 ### Phase 8 — Engineering and submission
-- [ ] `README.md`: live URL, setup, `.env.example` reference, test logins and eval-token curl, MCP client config snippet, feature status table (M1–M6, G1–G3, each bonus: done / partial / not done), eval results table, AI usage log, known limits.
-- [ ] `ARCHITECTURE.md`: diagram, data model, trade-offs, why the confirmation id lives in code, ask-versus-act policy, guardrail layers, one eval failure and the fix.
-- [ ] GitHub Actions: typecheck + unit tests.
+- [x] `README.md`: live URL, setup, `.env.example` reference, test logins and eval-token curl, MCP client config snippet, feature status table (M1–M6, G1–G3, each bonus: done / partial / not done), eval results table, AI usage log, known limits. Done, except the final eval table.
+- [x] `ARCHITECTURE.md`: diagram, data model, trade-offs, why the confirmation id lives in code, ask-versus-act policy, guardrail layers, one eval failure and the fix.
+- [x] GitHub Actions: typecheck + unit tests.
 - [ ] Final deploy, seed, smoke test and eval run against the live URL.
 
 ## 10. Five-day schedule (real commits every day)
@@ -234,11 +240,11 @@ The AI usage log in the README is appended each day (what was AI-generated, what
 ## 12. Submission checklist (gate before submitting)
 
 - [ ] Repo public, created after the brief unlocked, commits on each of the 5 days.
-- [ ] No secrets in repo or history: only `.env.example` tracked, secrets only in Vercel env, `gitleaks detect` over full history clean. If a secret ever lands in a commit, rotate the key.
+- [x] No secrets in repo or history: only `.env.example` tracked, secrets only in Vercel env, `gitleaks detect` over full history clean. If a secret ever lands in a commit, rotate the key. Checked 24 Dec over the full history.
 - [ ] Live link works in an incognito window: sign up, log in with the README test login, chat, order, track; `/api/eval/token` and `/mcp` answer with no cookies.
-- [ ] README has setup, `.env.example`, test logins, feature status, AI usage log.
-- [ ] ARCHITECTURE.md has diagram, data model, trade-offs.
-- [ ] Exact names kept: `POST /api/eval/token` → `{"token": "..."}`; endpoint `/mcp`; tools `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`; dataset ids unchanged.
+- [x] README has setup, `.env.example`, test logins, feature status, AI usage log.
+- [x] ARCHITECTURE.md has diagram, data model, trade-offs.
+- [x] Exact names kept: `POST /api/eval/token` → `{"token": "..."}`; endpoint `/mcp`; tools `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`; dataset ids unchanged. Checked on the live URL 24 Dec.
 
 ## 13. Open risks
 

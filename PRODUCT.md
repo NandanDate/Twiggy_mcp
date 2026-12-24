@@ -25,7 +25,7 @@ The safety rules live in code, not in the prompt. A confirmation id from a previ
 
 - Catalogue: 120 restaurants, 3,000 dishes with cuisine, veg type, Jain-friendly flag, spice level 0–5, allergens, price in rupees, prep minutes, rating.
 - Order lifecycle: PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED.
-- Surfaces: home, sign up, log in, profile (preferences and MCP access tokens) today; chat with visible tool-call trace, live cart panel, order preview and confirmation, live order tracking, group order page later.
+- Surfaces: home with photo listings, restaurant menu page, cart and manual checkout, Genie chat with visible tool-call trace and live cart panel, orders with live tracking, group order page, sign up, log in, profile (food rules and MCP access tokens).
 - MCP tools: search_restaurants, get_menu, add_to_cart, view_cart, preview_order, place_order, track_order, cancel_order.
 
 ## Capabilities and Constraints
