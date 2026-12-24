@@ -16,7 +16,7 @@ Built for India AI Open, Round 2 (AI Engineer, Build). The full phase-wise plan 
 
 https://twiggy-genie-flame-three.vercel.app
 
-Hosted on Vercel, database on Neon. Every push to the default branch `uat` deploys to production. Works without login in an incognito window. Sign up, log in, profile and MCP tokens work today; ordering arrives with Phase 2 onwards.
+Hosted on Vercel, database on Neon. Every push to the default branch `uat` deploys to production. Browsing works without login in an incognito window; ordering, chat and tokens need an account or one of the test logins below.
 
 ## Feature status
 
@@ -290,4 +290,4 @@ Claude Code (Anthropic) is used as a coding assistant throughout. Entries are ad
 
 ## Architecture
 
-`ARCHITECTURE.md` (diagram, data model, trade-offs) is pending. Design rules are already written down in [PLAN.md](PLAN.md), section 6.
+See [ARCHITECTURE.md](ARCHITECTURE.md): diagram, data model, why the confirmation id lives in code, how Genie decides to ask or act, one eval failure and its fix, trade-offs. The original build plan is in [PLAN.md](PLAN.md).
