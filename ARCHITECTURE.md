@@ -133,6 +133,10 @@ The fix was a policy change, not a wording tweak: when a request cannot be met, 
 
 A second kind of failure was in the scorer, not the agent: it marked a correct second confirmation as failed because the reply had no question mark. The check now looks at what happened (no order after the first yes, and an `ACK_REQUIRED` refusal or a question), with a unit test.
 
+### A bug the backup model exposed
+
+The second-ask gate first decided "was the user already asked?" by looking for the text `ACK_REQUIRED` anywhere in the conversation. With Gemini that held. The backup model (Nemotron on OpenRouter) wrote the code name in its own reply, the gate took that as the user having been asked, and an order of ₹2,280 went through on the first yes. The commerce layer was not wrong: Genie had passed the acknowledgement. The gate now counts only a real `place_order` tool result with that code, and the test feeds it a reply that names the code. Lesson: a guard that reads model-written text is not a guard.
+
 Numbers and their limits are in the README, Evals section.
 
 ## Other decisions
@@ -151,7 +155,7 @@ Numbers and their limits are in the README, Evals section.
 | `is_open` decides open or closed; `open_hours` is shown, not enforced | Hidden tests do not depend on the hour they run | A restaurant marked open at 3 am can take an order |
 | Total = sum of items, no fee or tax | "Under ₹300" means what the user said | Not how a real bill looks |
 | Rate limits in process memory | No extra service | Limit is per serverless instance, not global |
-| Gemini free tier | No cost | 15 requests a minute and a daily cap; `GENIE_RPM` paces calls, and a full eval run may not fit in one day |
+| Free model tiers: Gemini first, a free OpenRouter model as backup (`withFallback` in `agent.ts`) | No cost; one provider failing does not stop Genie | Gemini: 15 requests a minute and a daily cap. OpenRouter free: 50 requests a day, slower (3 to 7 s a call) and weaker at following the prompt. Any primary error switches over for five minutes, not only quota errors |
 | Genie's second-ask gate reads the chat history the browser sends | No server-side chat store | A hand-crafted request could fake the history. `place_order` still needs a valid confirmation id and the `ACK_REQUIRED` step, so the worst case is the same as calling the MCP tools directly |
 | Allergens limited to the dataset's seven (dairy, gluten, soy, peanut, tree nut, egg, shellfish), plus synonyms | Checks rest on data, not guesses | Fish dishes carry no allergen tag, so a fish allergy cannot be enforced |
 | Voice uses the browser's Web Speech API | No speech service or key | Chrome, Edge and Safari only; Hinglish recognition is whatever the browser gives |

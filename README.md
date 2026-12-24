@@ -179,6 +179,8 @@ See [.env.example](.env.example). Real values live only in `.env.local` (git-ign
 | `SESSION_SECRET` | Signs session cookies. At least 32 characters: `openssl rand -base64 32` |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Gemini key for Genie and evals (Phase 4) |
 | `GENIE_MODEL` | Gemini model id |
+| `OPENROUTER_API_KEY`, `GENIE_FALLBACK_MODEL` | Optional backup: a free OpenRouter model (default `nvidia/nemotron-3.5-lightning:free`) answers when a Gemini call fails. Either key alone is enough to run Genie |
+| `GENIE_RPM` | Optional: spaces Gemini calls out for a small per-minute quota |
 | `SIM_SPEED` | Order simulator speed multiplier |
 
 ### Scripts
@@ -254,6 +256,8 @@ It reports task success, constraint violations, average tool calls, latency p50/
 - After the fixes (English unless the user writes Hinglish, one concrete alternative, real cuisines per city) a second full run reached 33 of 40 intents, all 33 passing, and then stopped: the key's free daily request quota ran out. The remaining 7 were not run.
 - The 5 Hinglish cases in `evals/hinglish.json` have not been run yet for the same reason.
 
+- 24 Dec, later: a backup model on OpenRouter was added. A 3-intent probe on it showed a real bug (see ARCHITECTURE.md, "A bug the backup model exposed"), which is fixed and covered by a test. The probe then stopped: OpenRouter's free tier allows 50 requests a day and Gemini's daily quota was still used up, so no full run was possible that day.
+
 The final table from `evals/RESULTS.md` goes here, unedited, after one complete run.
 
 ## Group orders
@@ -289,6 +293,7 @@ Claude Code (Anthropic) is used as a coding assistant throughout. Entries are ad
 | 2 | First runs against Gemini; prompt fixes from eval failures (language, alternatives, cuisines); request pacing for the free-tier quota. Phase 6: order history in Genie, live tracking over SSE, Orders page. Phase 7: Hinglish evals, time and weather suggestions, voice, group orders. | Supplied the Gemini key. Eval failures read one by one: two are intents with no matching dish in the dataset and were left as failures; one was a scorer bug and was fixed with a test. |
 | 2 | Home page rebuilt around food photos (category strip, dish cards, restaurant cards), new restaurant menu page, lighter red gradient theme. | Asked for photos, a food-app style listing and a lighter gradient red. Photos chosen from Wikimedia Commons and checked one by one; credits in `public/food/CREDITS.md`. |
 | 2 | `ARCHITECTURE.md`, CI workflow, submission audit. Cart page with manual checkout and order cancel. | Asked for a manual cart and checkout like a normal food app. Found in testing that a cross-city order shows a delivery time in hours; kept the API as is and added a warning. |
+| 2 | Tested 15 free OpenRouter models for tool calling; built Gemini-first model with OpenRouter fallback; tightened the second-ask gate after the backup model got past it. | Supplied the OpenRouter key and asked for a test before any change; chose fallback over replacement from the test results. Approved adding both keys to Vercel. |
 
 ## Architecture
 

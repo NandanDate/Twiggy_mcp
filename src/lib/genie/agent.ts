@@ -2,6 +2,7 @@
 // MCP server as outside assistants (in process, so no HTTP hop and no extra token), with two extra
 // gates of its own, both in code, so the "wait for yes" behaviour does not depend on the prompt.
 import "server-only";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -17,28 +18,64 @@ export const MAX_STEPS = 8;
 
 export class GenieNotConfigured extends Error {}
 
+type Model = Extract<Parameters<typeof wrapLanguageModel>[0]["model"], { specificationVersion: "v4" }>;
+
+/**
+ * Gemini first, a free OpenRouter model as backup. Either key alone is enough.
+ * Keys are read under both spellings so a local .env.local written by hand still works.
+ */
 export function genieModel(): LanguageModel {
-  const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new GenieNotConfigured("Genie has no model key. Set GOOGLE_GENERATIVE_AI_API_KEY.");
-  const model = createGoogleGenerativeAI({ apiKey })(process.env.GENIE_MODEL || "gemini-3.5-flash-lite");
-  const rpm = Number(process.env.GENIE_RPM);
-  if (!rpm) return model;
-  // GENIE_RPM spaces model calls out so a low provider quota (free tier: 15 a minute) does not fail turns half way.
-  // ponytail: one queue per server instance; use a shared limiter if several instances share one small quota.
+  const geminiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
+  const backupKey = process.env.OPENROUTER_API_KEY || process.env.openrouter_api_key;
+  if (!geminiKey && !backupKey) throw new GenieNotConfigured("Genie has no model key. Set GOOGLE_GENERATIVE_AI_API_KEY or OPENROUTER_API_KEY.");
+  const backup = backupKey
+    ? (createOpenAICompatible({ name: "openrouter", baseURL: "https://openrouter.ai/api/v1", apiKey: backupKey }).chatModel(
+        process.env.GENIE_FALLBACK_MODEL || "nvidia/nemotron-3.5-lightning:free",
+      ) as Model)
+    : null;
+  if (!geminiKey) return backup!;
+  const primary = createGoogleGenerativeAI({ apiKey: geminiKey })(process.env.GENIE_MODEL || "gemini-3.5-flash-lite") as Model;
+  return withFallback(primary, backup, Number(process.env.GENIE_RPM) || 0);
+}
+
+const PRIMARY_REST_MS = 5 * 60_000;
+let nextSlot = 0;
+let primaryDownUntil = 0;
+
+/**
+ * Paces calls to the primary model (GENIE_RPM, for a small per-minute quota) and, when a backup exists,
+ * answers from it whenever the primary fails. After a failure the primary rests for five minutes, so an
+ * exhausted daily quota costs one failed call, not one per step.
+ * ponytail: any primary error switches over, not only quota errors; pacing and the rest timer are per server instance.
+ */
+export function withFallback(primary: Model, backup: Model | null, rpm = 0): LanguageModel {
+  if (!backup && !rpm) return primary;
+  const run = async <T>(viaPrimary: () => PromiseLike<T>, viaBackup: (() => PromiseLike<T>) | null): Promise<T> => {
+    if (viaBackup && Date.now() < primaryDownUntil) return viaBackup();
+    if (rpm) {
+      const turn = nextSlot;
+      nextSlot = Math.max(Date.now(), turn) + 60_000 / rpm;
+      await new Promise((r) => setTimeout(r, Math.max(0, turn - Date.now())));
+    }
+    try {
+      return await viaPrimary();
+    } catch (e) {
+      if (!viaBackup) throw e;
+      primaryDownUntil = Date.now() + PRIMARY_REST_MS;
+      return viaBackup();
+    }
+  };
   return wrapLanguageModel({
-    model,
+    model: primary,
     middleware: {
       specificationVersion: "v4",
-      transformParams: async ({ params }) => {
-        const turn = nextSlot;
-        nextSlot = Math.max(Date.now(), turn) + 60_000 / rpm;
-        await new Promise((r) => setTimeout(r, Math.max(0, turn - Date.now())));
-        return params;
-      },
+      wrapGenerate: ({ doGenerate, params }) => run(doGenerate, backup && (() => backup.doGenerate(params))),
+      wrapStream: ({ doStream, params }) => run(doStream, backup && (() => backup.doStream(params))),
     },
   });
 }
-let nextSlot = 0;
+/** For tests: forget that the primary failed. */
+export const resetFallback = () => void (primaryDownUntil = 0);
 
 // A model call that hits a rate limit is retried with backoff, so the turn (and its tool calls so far) is not lost.
 const MAX_RETRIES = 5;
@@ -62,7 +99,12 @@ export async function genieTools(user: User, history: ModelMessage[]): Promise<T
   const previewedThisTurn = new Set<string>();
   // ponytail: reads the client-supplied history, so a hand-edited request could skip the second ask
   // for the caller's own order. Move to a column on confirmations if that ever matters.
-  const askedBefore = JSON.stringify(history).includes("ACK_REQUIRED");
+  // Only a real place_order refusal counts. Text the model wrote (or restaurant data) that merely mentions the code does not.
+  const askedBefore = history.some(
+    (m) =>
+      m.role === "tool" &&
+      m.content.some((p) => p.type === "tool-result" && p.toolName === "place_order" && JSON.stringify(p.output).includes("ACK_REQUIRED")),
+  );
 
   const tools: ToolSet = {};
   for (const t of (await mcp.listTools()).tools) {

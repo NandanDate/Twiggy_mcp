@@ -7,7 +7,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { db, pool } from "@/db/client";
 import { users } from "@/db/schema";
 import { listOrders } from "@/lib/commerce/service";
-import { genieInstructions, runGenie } from "@/lib/genie/agent";
+import { generateText } from "ai";
+import { genieInstructions, resetFallback, runGenie, withFallback } from "@/lib/genie/agent";
 import { CITIES } from "@/lib/profile";
 
 const created: string[] = [];
@@ -76,7 +77,7 @@ describe.skipIf(!process.env.DATABASE_URL)("Genie gates", () => {
   it("asks again above 2000 rupees: the acknowledgement counts only after the user was asked", async () => {
     const u = await user();
     const history: ModelMessage[] = [says("7 masala dosas for the office")];
-    const turn1 = await runGenie(u, history, scripted([call("add_to_cart", { dish_id: "D0001", quantity: 7 }), call("preview_order"), "Total is above 2000. Shall I place it?"]));
+    const turn1 = await runGenie(u, history, scripted([call("add_to_cart", { dish_id: "D0001", quantity: 7 }), call("preview_order"), "Total is above 2000, so place_order will answer ACK_REQUIRED. Shall I place it?"]));
     expect(outputs(turn1)).toEqual(["ok", "ok"]);
 
     // First yes: the model sends the acknowledgement straight away, twice. Both are refused.
@@ -102,5 +103,32 @@ describe.skipIf(!process.env.DATABASE_URL)("Genie gates", () => {
     expect(text).toMatch(/Monday.*1:00 pm IST/i);
     expect(text).toContain("Ordered before: no orders yet");
     expect(text).toMatch(/Cuisines on Twiggy in Bengaluru: .*South Indian/);
+  });
+});
+
+describe("model fallback", () => {
+  const says = (text: string) => ({ content: [{ type: "text" as const, text }], finishReason: { unified: "stop" as const, raw: undefined }, usage, warnings: [] });
+
+  it("answers from the backup when the primary fails, and rests the primary", async () => {
+    resetFallback();
+    let primaryCalls = 0;
+    const primary = new MockLanguageModelV4({
+      doGenerate: async () => {
+        primaryCalls++;
+        throw new Error("quota exceeded");
+      },
+    });
+    const backup = new MockLanguageModelV4({ doGenerate: async () => says("from backup") });
+    const model = withFallback(primary, backup);
+    expect((await generateText({ model, prompt: "hi", maxRetries: 0 })).text).toBe("from backup");
+    expect((await generateText({ model, prompt: "hi", maxRetries: 0 })).text).toBe("from backup");
+    expect(primaryCalls).toBe(1); // second call skipped the resting primary
+    resetFallback();
+  });
+
+  it("uses the primary while it works", async () => {
+    resetFallback();
+    const model = withFallback(new MockLanguageModelV4({ doGenerate: async () => says("from primary") }), new MockLanguageModelV4({ doGenerate: async () => says("from backup") }));
+    expect((await generateText({ model, prompt: "hi", maxRetries: 0 })).text).toBe("from primary");
   });
 });
